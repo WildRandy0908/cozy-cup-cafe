@@ -1,0 +1,24 @@
+{
+  "name": "Cozy Cup Café: Date Night",
+  "short_name": "Cozy Cup",
+  "description": "A cozy café dating story with Wren, Marlowe, and Saoirse.",
+  "start_url": "/cozy-cup-cafe/",
+  "scope": "/cozy-cup-cafe/",
+  "display": "standalone",
+  "background_color": "#3A2418",
+  "theme_color": "#3A2418",
+  "icons": [
+    {
+      "src": "/cozy-cup-cafe/icons/icon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/cozy-cup-cafe/icons/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    }
+  ]
+}
