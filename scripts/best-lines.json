@@ -1,0 +1,140 @@
+{
+  "ch1": {
+    "Wren": {
+      "steps": [
+        "Keep it. You always sit facing the door, like you're keeping watch.",
+        "What's the most interesting thing you've found?",
+        "Tell him I'll check the forecast too. Two opinions are better than one.",
+        "I'm not too busy for you. Let me grab a chair.",
+        null,
+        "With the right person, yes. This feels like that.",
+        "Quiet isn't mysterious. It just means you're paying attention. And you are.",
+        "Then let's not be alone next time either."
+      ],
+      "drink": [
+        "Matcha latte",
+        "Honey"
+      ]
+    },
+    "Marlowe": {
+      "steps": [
+        "Your secret's safe with me. Was it worth it?",
+        "Two years of saving is real dedication. Tell me about the bakery.",
+        "Let me get you some ice. And tell me what you were rushing for.",
+        "A week? I'd have said yes on day one.",
+        null,
+        "Does she secretly like your version better?",
+        "I can be your quiet person. Or your loud one, if you need backup.",
+        "Then let's do it again soon. I mean it too."
+      ],
+      "drink": [
+        "Chai latte",
+        "Cinnamon"
+      ]
+    },
+    "Saoirse": {
+      "steps": [
+        "Maybe. You'll have to stick around to find out.",
+        "The slow one in the middle got me. You looked like you meant every word.",
+        "Okay. What do you do on a day when there's no show?",
+        "Then I'm glad you keep coming back. It's nicer when you're here.",
+        null,
+        "I'd like to hear it, but only if you want to share it.",
+        "Why is the cactus named Gerald? I have to know.",
+        "Stay a few more minutes. I'm not ready for you to go."
+      ],
+      "drink": [
+        "Mocha",
+        "Chili flakes"
+      ]
+    }
+  },
+  "ch2": {
+    "Wren": {
+      "choices": [
+        "You're doing fine. I'm really glad you texted.",
+        "Tell Pip I said hi. And that the forecast is looking good.",
+        "I don't think so. Some things are worth writing even without an answer.",
+        "Me too. It was the best part of my week.",
+        "You look really happy there. I like seeing you like that.",
+        "No. I think you choose your words. I like listening to you.",
+        "I'd like to meet him. He sounds like he looks out for you.",
+        "Yes. I'd really like that. Where were you thinking?"
+      ],
+      "place": "The planetarium"
+    },
+    "Marlowe": {
+      "choices": [
+        "Not weird. I've been smiling too.",
+        "That sounds amazing. Tell me everything you'd change.",
+        "Thank you for telling me. For what it's worth, I like you. A lot.",
+        "Want me to come over and help you bake a new batch? I'd be a terrible helper but a great taste tester.",
+        "Flour on your nose and all, you look happy. I love that.",
+        "That you were warm, and loud in the best way, and that I wanted to know you.",
+        "Maybe? I'll take maybe. I'll work on making it a yes.",
+        "Yes! I've been hoping you'd ask."
+      ],
+      "place": "The apple orchard"
+    },
+    "Saoirse": {
+      "choices": [
+        "An hour? I'm flattered. I was hoping you'd text.",
+        "That sounds lonely. Want some company, even by text?",
+        "What would you play, if nobody asked for anything?",
+        "I get nervous before I text you, because I want to get it right.",
+        "You look like yourself. I like that better than polished.",
+        "Okay, convince me. What stories?",
+        "Tell Gerald I said hi. And tell me when you're free.",
+        "Anywhere I get to spend time with you."
+      ],
+      "place": "A beach bonfire"
+    }
+  },
+  "ch3": {
+    "Wren": {
+      "choices": [
+        "I'm glad you didn't. You look really lovely tonight.",
+        "He built the whole sky out of library books. He sounds like someone you'd get along with.",
+        "So even without an answer, they kept telling someone what the sky looked like. That's beautiful.",
+        "Let me help. He'll want one with a story behind it, so let's find the strangest one here.",
+        "Thank you for bringing me here. I'll always look for the W now too.",
+        "Turn your hand over, palm up, and let her decide.",
+        "Take your time. I like your quiet. I'm not going anywhere.",
+        "A big blanket, a lamp, a stack of your recommendations, and room for two.",
+        "Tell him the forecast is clear skies, and that I'd like to meet him soon.",
+        "Put your jacket around her shoulders and stand a little closer to block the wind."
+      ],
+      "ending": "Every Star Out Tonight"
+    },
+    "Marlowe": {
+      "choices": [
+        "You look great. And it's okay to be nervous. I am too.",
+        "What's your number one? And why?",
+        "Thank you. Now tell me about the raccoons. All four of them.",
+        "What's your favorite memory from those drives?",
+        "Hold the ladder steady and call out the best apples you can see.",
+        "You won't let it down. You'll earn it. And I'm going to be your first customer.",
+        "I like you loud. And I can do quiet too. We can have both.",
+        "Your grandma's cinnamon rolls, a Northern Spy apple pie, and whatever you're excited to bake that week.",
+        "Take the phone and say hi to her mom, nice and easy.",
+        "Pull the blanket around both of you and sit a little closer."
+      ],
+      "ending": "Until the Lantern Went Out"
+    },
+    "Saoirse": {
+      "choices": [
+        "I wouldn't have missed it. And you look relaxed. I like it on you.",
+        "What's it like being somewhere with no schedule?",
+        "Play me a few of the wrong ones.",
+        "Take a bite of the burnt one with a straight face and ask for seconds.",
+        "Take orders, and tease her right back about the supervising.",
+        "Whatever you'd play if nobody asked you for anything.",
+        "The line about somewhere that isn't far away stayed with me.",
+        "It's not crazy. What would you want it to look like?",
+        "Sit down next to her and say nothing for a while.",
+        "I'll save you the good stool."
+      ],
+      "ending": "Until the Fire Burned Down"
+    }
+  }
+}
