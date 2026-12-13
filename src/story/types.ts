@@ -1,6 +1,6 @@
 /** Story mode types. Chapter saves stay in `cozy-cup-cafe.v1` and are not used here. */
 
-export type TimeSlot = "morning" | "afternoon" | "evening" | "night";
+export type TimeSlot = "earlyMorning" | "morning" | "noon" | "afternoon" | "evening" | "night";
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
 
@@ -31,8 +31,14 @@ export type ShiftProgress = {
  * hearts would be `Record<characterId, number>`, inventory a `string[]`.
  * Contacts already start in `met`.
  */
+export type InboxEntry = {
+  /** Set once the player sends a reply. */
+  replyId?: string;
+  read: boolean;
+};
+
 export type StoryState = {
-  v: 1;
+  v: 2;
   player: Player;
   month: number;
   day: number;
@@ -40,9 +46,11 @@ export type StoryState = {
   money: number;
   /** Location ids the player has learned. Home and the café start here. */
   unlocked: string[];
-  /** People saved in the phone. Marlowe starts here; she is already your coworker. */
+  /** People in Contacts. Empty until you meet them. Marlowe joins on your first shift with her. */
   met: string[];
   flags: Record<string, string | number | boolean>;
+  /** Text threads. Missing id means they haven't been opened. */
+  inbox: Record<string, InboxEntry>;
   screen: StoryScreen;
   placeId?: string;
   shift?: ShiftProgress;
@@ -71,6 +79,14 @@ export type LocationDef = {
   x: number;
   y: number;
   /**
+   * Full-screen plate. An image `src` is tried first.
+   * If the file is not in the repo yet, `name`/`from`/`to` is the gradient stand-in.
+   * Dropping a WebP at `src` replaces the gradient with no other code change.
+   */
+  scene:
+    | { src: string; alt: string }
+    | { name: string; from: string; to: string; src?: string; alt?: string };
+  /**
    * Set on the café only. The player is the barista.
    * Coworker ids match `PEOPLE` and the shifts they work.
    */
@@ -82,7 +98,7 @@ export type ShiftDef = {
   id: string;
   locationId: string;
   weekday: Weekday;
-  slot: "morning" | "evening";
+  slot: "earlyMorning" | "evening";
   /** You on the bar, before any order. */
   intro: string;
   /**
@@ -90,8 +106,10 @@ export type ShiftDef = {
    * Null means she is off and `coverNote` is shown instead.
    */
   coworkerId: "marlowe" | null;
+  coworkerExpr?: "neutral" | "happy" | "awkward";
   coworkerLine: string | null;
   coverNote: string | null;
+  goodbye: string | null;
 };
 
 export type DropIn = {
@@ -102,6 +120,7 @@ export type DropIn = {
   weekdays: Weekday[];
   /** Customer at the café, or out somewhere else in the city. */
   role: "customer" | "out";
+  expr: "neutral" | "happy" | "awkward";
   line: string;
 };
 

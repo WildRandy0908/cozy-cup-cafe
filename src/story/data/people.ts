@@ -32,7 +32,8 @@ export const DROP_INS: DropIn[] = [
     slots: ["morning"],
     weekdays: ["sat"],
     role: "customer",
-    line: "Wren shakes the rain off her feathers at the door and comes to the bar. Honey matcha. She takes the corner booth and opens her notebook. That's the whole order.",
+    expr: "neutral",
+    line: "Honey matcha. I'll take the corner.",
   },
   {
     id: "wren-cafe-sun",
@@ -41,7 +42,8 @@ export const DROP_INS: DropIn[] = [
     slots: ["morning"],
     weekdays: ["sun"],
     role: "customer",
-    line: "Wren is in the corner booth with a book and a cup she let go cold. She moves her notebook an inch when she sees you. The seat across from her is empty.",
+    expr: "neutral",
+    line: "You can sit. I moved my notebook.",
   },
   {
     id: "wren-library",
@@ -50,7 +52,8 @@ export const DROP_INS: DropIn[] = [
     slots: ["afternoon"],
     weekdays: ["mon", "tue", "wed", "thu", "fri"],
     role: "out",
-    line: "Wren is at a table by the atlas shelves, a pencil behind one ear. She looks up, then down, then up again. Hi. I was hoping the door was you.",
+    expr: "happy",
+    line: "Hi. I was hoping the door was you.",
   },
   {
     id: "saoirse-cafe-fri",
@@ -59,7 +62,8 @@ export const DROP_INS: DropIn[] = [
     slots: ["evening"],
     weekdays: ["fri"],
     role: "customer",
-    line: "Saoirse takes the last stool and sets a guitar case against the bar. Chili mocha, when you get a second. She says it quietly, like she means to stay.",
+    expr: "happy",
+    line: "Chili mocha, when you get a second. I'm not in a hurry.",
   },
   {
     id: "saoirse-lantern",
@@ -68,6 +72,7 @@ export const DROP_INS: DropIn[] = [
     slots: ["evening"],
     weekdays: ["thu", "sat"],
     role: "out",
-    line: "Saoirse is tuning a small guitar at the side of the stage. She sees you and her shoulders drop. You came. Good. Sit where I can find you after.",
+    expr: "happy",
+    line: "You came. Good. Sit where I can find you after.",
   },
 ];
