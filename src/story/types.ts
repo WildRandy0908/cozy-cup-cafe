@@ -1,0 +1,124 @@
+/** Story mode types. Chapter saves stay in `cozy-cup-cafe.v1` and are not used here. */
+
+export type TimeSlot = "morning" | "afternoon" | "evening" | "night";
+
+export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
+
+export type PronounChoice = "she" | "he" | "they" | "custom";
+
+export type Player = {
+  name: string;
+  pronouns: PronounChoice;
+  /** Used only when pronouns is "custom". */
+  custom?: { subject: string; object: string; possessive: string };
+  favoriteDrink: string;
+};
+
+export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "ending";
+
+export type ShiftProgress = {
+  id: string;
+  stage: "intro" | "orders" | "summary";
+  index: number;
+  correct: number;
+  lastRight?: boolean;
+  showingResult: boolean;
+};
+
+/**
+ * One season, Sep 1 morning through Dec 31 night.
+ * Phase 2 can add hearts, inventory, and a real phone thread without a new save key:
+ * hearts would be `Record<characterId, number>`, inventory a `string[]`.
+ * Contacts already start in `met`.
+ */
+export type StoryState = {
+  v: 1;
+  player: Player;
+  month: number;
+  day: number;
+  slot: TimeSlot;
+  money: number;
+  /** Location ids the player has learned. Home and the café start here. */
+  unlocked: string[];
+  /** People saved in the phone. Marlowe starts here; she is already your coworker. */
+  met: string[];
+  flags: Record<string, string | number | boolean>;
+  screen: StoryScreen;
+  placeId?: string;
+  shift?: ShiftProgress;
+};
+
+export type LocationHours = {
+  slots: TimeSlot[];
+  weekdays?: Weekday[];
+  /** 9 = September … 12 = December. Omit for the whole season. */
+  months?: number[];
+};
+
+export type LocationDef = {
+  id: string;
+  name: string;
+  /** Short label on the map pin. */
+  pin: string;
+  blurb: string;
+  /** Shown on the map card. */
+  hoursNote: string;
+  hours: LocationHours;
+  /** Travel spends the current time slot. Going home does not. */
+  costsTime: boolean;
+  startsUnlocked: boolean;
+  /** Map position, percentages of the map box. */
+  x: number;
+  y: number;
+  /**
+   * Set on the café only. The player is the barista.
+   * Coworker ids match `PEOPLE` and the shifts they work.
+   */
+  playerJob?: string;
+  coworkerIds?: string[];
+};
+
+export type ShiftDef = {
+  id: string;
+  locationId: string;
+  weekday: Weekday;
+  slot: "morning" | "evening";
+  /** You on the bar, before any order. */
+  intro: string;
+  /**
+   * Marlowe, when she is in the kitchen this shift.
+   * Null means she is off and `coverNote` is shown instead.
+   */
+  coworkerId: "marlowe" | null;
+  coworkerLine: string | null;
+  coverNote: string | null;
+};
+
+export type DropIn = {
+  id: string;
+  who: "wren" | "saoirse";
+  where: string;
+  slots: TimeSlot[];
+  weekdays: Weekday[];
+  /** Customer at the café, or out somewhere else in the city. */
+  role: "customer" | "out";
+  line: string;
+};
+
+export type DatedEvent = {
+  id: string;
+  month: number;
+  day: number;
+  slot?: TimeSlot;
+  title: string;
+  text: string;
+};
+
+export type PersonId = "marlowe" | "wren" | "saoirse";
+
+export type PersonDef = {
+  id: PersonId;
+  name: string;
+  /** One line for the phone list. */
+  phone: string;
+};
