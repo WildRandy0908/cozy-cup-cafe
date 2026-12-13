@@ -1,6 +1,7 @@
 import { useState, useEffect, useRef, type CSSProperties, type ReactNode, type ChangeEvent } from "react";
 import { asset } from "./asset";
 import { loadPersisted, savePersisted, systemPrefersDark } from "./persist";
+import { clearStoryFile } from "../story/save";
 import { theme } from "./theme";
 import StoryMode from "../story/StoryMode";
 
@@ -3311,8 +3312,9 @@ export default function CafeDate() {
     setGameOver(false);
   };
 
-  // Settings > Reset progress: clears every piece of game progress, but keeps the light/dark and music settings.
+  // Settings > Reset progress: clears chapter progress and the story season, but keeps light/dark and music.
   const resetProgress = () => {
+    clearStoryFile();
     setChapter2Unlocked({});
     setNumberReceived({});
     setUnlockedAchievements({});
@@ -4246,7 +4248,7 @@ export default function CafeDate() {
                 Are you sure?
               </h3>
               <p style={{ margin: 0, ...small, color: ui.textMuted, fontSize: theme.font.body1.fontSize, lineHeight: 1.45 }}>
-                This erases all hearts, unlocks, numbers, second-date picks and achievements, like playing for the first time.
+                This erases chapter progress and the story mode season. Light, dark, and music stay.
               </p>
               <div style={{ display: "flex", gap: 10, width: "100%", marginTop: 6 }}>
                 <button

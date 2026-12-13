@@ -10,7 +10,9 @@ export type ThreadReply = {
   id: string;
   label: string;
   text: string;
-  setFlag: string;
+  setFlag?: string;
+  delta?: number;
+  flirt?: boolean;
 };
 
 export type ThreadDef = {
@@ -25,42 +27,6 @@ export type ThreadDef = {
 
 export const THREADS: ThreadDef[] = [
   {
-    id: "marlowe-after-shift",
-    who: "marlowe",
-    afterFlag: "workedOnce",
-    incoming: [
-      "hey",
-      "you did fine on the bar",
-      "there's a broken roll on the rack if you didn't eat",
-      "go home if you're still standing there",
-    ],
-    replies: [
-      {
-        id: "ate",
-        label: "I ate it. Thank you.",
-        text: "I ate it. Thank you.",
-        setFlag: "marlowe_ate",
-      },
-      {
-        id: "next",
-        label: "I'll be there for the next opening.",
-        text: "I'll be there for the next opening.",
-        setFlag: "marlowe_reliable",
-      },
-      {
-        id: "easier",
-        label: "You made the shift easier.",
-        text: "You made the shift easier.",
-        setFlag: "marlowe_thanks",
-      },
-    ],
-    reactions: {
-      ate: ["good", "that one was never going in the case"],
-      next: ["I know", "dough goes in before you're awake"],
-      easier: ["that's the job", "you kept them moving. I noticed"],
-    },
-  },
-  {
     id: "wren-first",
     who: "wren",
     incoming: ["hi", "it's wren", "I typed this three times", "you can ignore it if you're in the middle of something"],
@@ -70,24 +36,36 @@ export const THREADS: ThreadDef[] = [
         label: "I won't ignore it.",
         text: "I won't ignore it.",
         setFlag: "wren_answered",
+        delta: 2,
       },
       {
         id: "booth",
         label: "The booth is empty if you want it.",
         text: "The booth is empty if you want it.",
         setFlag: "wren_booth",
+        delta: 1,
       },
       {
         id: "reading",
         label: "What are you reading?",
         text: "What are you reading?",
         setFlag: "wren_reading",
+        delta: 1,
+      },
+      {
+        id: "like",
+        label: "I like hearing from you.",
+        text: "I like hearing from you.",
+        setFlag: "wren_flirt",
+        delta: 1,
+        flirt: true,
       },
     ],
     reactions: {
       wont: ["okay", "that's a relief", "I'm smiling at my phone and pretending I'm not"],
       booth: ["maybe tomorrow", "I like that you remembered which seat"],
       reading: ["a letter from 1911", "someone wrote 'something nice for her' on a shopping list", "I've been thinking about it all day"],
+      like: ["oh", "I read that twice", "I'm glad I sent it"],
     },
   },
   {
@@ -100,24 +78,36 @@ export const THREADS: ThreadDef[] = [
         label: "I would have come if I wasn't on the bar.",
         text: "I would have come if I wasn't on the bar.",
         setFlag: "saoirse_bar",
+        delta: 1,
       },
       {
         id: "quiet",
         label: "Play the quiet one for me next time.",
         text: "Play the quiet one for me next time.",
         setFlag: "saoirse_quiet",
+        delta: 2,
       },
       {
         id: "sleep",
         label: "Get some sleep. I'll hear it soon.",
         text: "Get some sleep. I'll hear it soon.",
         setFlag: "saoirse_rest",
+        delta: 1,
+      },
+      {
+        id: "voice",
+        label: "I wanted to hear your voice, not just the song.",
+        text: "I wanted to hear your voice, not just the song.",
+        setFlag: "saoirse_flirt",
+        delta: 1,
+        flirt: true,
       },
     ],
     reactions: {
       bar: ["I figured", "the stool at the end is still yours when you're off"],
       quiet: ["yeah?", "okay", "I'll save it. don't let me chicken out"],
       sleep: ["bossy", "I like it", "I'm going"],
+      voice: ["careful", "I might actually be flattered", "next time I'll talk, not just play"],
     },
   },
 ];

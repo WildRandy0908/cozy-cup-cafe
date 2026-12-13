@@ -14,15 +14,38 @@ export type Player = {
   favoriteDrink: string;
 };
 
-export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "ending";
+export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "meeting" | "ending";
 
 export type ShiftProgress = {
   id: string;
-  stage: "intro" | "orders" | "summary";
+  stage: "intro" | "event" | "orders" | "summary";
   index: number;
   correct: number;
   lastRight?: boolean;
   showingResult: boolean;
+  /** One work event rolled for this shift. */
+  eventId?: string;
+  eventChoice?: string;
+  eventPay?: number;
+};
+
+/** Friendship or romance. Rules live in `data/bonds.ts`. */
+export type Bond = {
+  track: "friend" | "romance";
+  /** Index into that track's status list. */
+  status: number;
+  /** 1–5. Filling level 5 moves to the next status. */
+  level: number;
+  /** Points inside the current level. */
+  points: number;
+};
+
+export type Meeting = {
+  who: "wren" | "saoirse";
+  beat: number;
+  reply?: string;
+  /** After the meeting, start the shift or spend the visit. */
+  then: "shift" | "place";
 };
 
 /**
@@ -56,9 +79,12 @@ export type StoryState = {
   /** Months that stayed unpaid after the 1st. Kept after a late payment. */
   rentLate: number[];
   rentHistory: { month: number; day: number; amount: number }[];
+  /** Relationship meters. Missing id means Acquaintance, level 1. */
+  bonds: Partial<Record<string, Bond>>;
   screen: StoryScreen;
   placeId?: string;
   shift?: ShiftProgress;
+  meeting?: Meeting;
 };
 
 export type LocationHours = {
