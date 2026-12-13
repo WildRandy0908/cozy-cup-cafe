@@ -1,5 +1,5 @@
 import { LOCATIONS } from "./data/locations";
-import { LEGACY_SHIFT_IDS, SHIFTS } from "./data/shifts";
+import { LEGACY_SHIFT_IDS, shiftById } from "./data/shifts";
 import { THREADS } from "./data/threads";
 import { MONTH_DAYS, migrateSlot } from "./time";
 import type { InboxEntry, Player, StoryState, TimeSlot } from "./types";
@@ -18,7 +18,8 @@ export type StoryFile = {
 const PRONOUNS = new Set(["she", "he", "they", "custom"]);
 const SCREENS = new Set(["bedroom", "map", "scene", "shift", "ending"]);
 const PLACES = new Set(LOCATIONS.map((l) => l.id));
-const SHIFT_IDS = new Set(SHIFTS.map((s) => s.id));
+const PEOPLE = new Set(["marlowe", "wren", "saoirse", "ellis", "dana"]);
+const MONTHS = new Set([9, 10, 11, 12]);
 
 function asPlayer(v: unknown): Player | null {
   if (!v || typeof v !== "object") return null;
@@ -61,7 +62,8 @@ function migrateInbox(raw: unknown): Record<string, InboxEntry> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const inbox: Record<string, InboxEntry> = {};
   for (const [id, entry] of Object.entries(raw as Record<string, InboxEntry>)) {
-    if (!THREAD_IDS.has(id) || !entry || typeof entry !== "object") continue;
+    const known = THREAD_IDS.has(id) || /^(ellis|dana)-[a-z0-9-]+$/.test(id);
+    if (!known || !entry || typeof entry !== "object") continue;
     inbox[id] = {
       read: entry.read === true,
       replyId: typeof entry.replyId === "string" ? entry.replyId : undefined,
@@ -83,6 +85,9 @@ export function sanitizeState(raw: unknown): StoryState | null {
     met: string[];
     flags: Record<string, unknown>;
     inbox?: StoryState["inbox"];
+    rentPaid?: number[];
+    rentLate?: number[];
+    rentHistory?: { month: number; day: number; amount: number }[];
     screen: StoryState["screen"];
     placeId?: string;
     shift?: StoryState["shift"];
@@ -96,8 +101,10 @@ export function sanitizeState(raw: unknown): StoryState | null {
   if (typeof s.money !== "number" || !Number.isFinite(s.money) || s.money < 0 || s.money > 100000) return null;
   if (!Array.isArray(s.unlocked) || !Array.isArray(s.met)) return null;
   const unlocked = s.unlocked.filter((id) => typeof id === "string" && PLACES.has(id));
-  let met = s.met.filter((id) => id === "marlowe" || id === "wren" || id === "saoirse");
-  if (s.v === 1 && !met.includes("marlowe")) met = ["marlowe", ...met];
+  let met = s.met.filter((id): id is StoryState["met"][number] => typeof id === "string" && PEOPLE.has(id));
+  for (const id of ["marlowe", "ellis", "dana"] as const) {
+    if (!met.includes(id)) met = [id, ...met];
+  }
   if (!s.flags || typeof s.flags !== "object" || Array.isArray(s.flags)) return null;
   if (typeof s.screen !== "string" || !SCREENS.has(s.screen)) return null;
   const placeId = typeof s.placeId === "string" && PLACES.has(s.placeId) ? s.placeId : undefined;
@@ -108,7 +115,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
   if (screen === "shift") {
     const stageOk = shift && (shift.stage === "intro" || shift.stage === "orders" || shift.stage === "summary");
     const shiftId = shift ? migrateShiftId(shift.id) : "";
-    if (!shift || !SHIFT_IDS.has(shiftId) || !stageOk) {
+    if (!shift || !shiftById(shiftId) || !stageOk) {
       screen = "bedroom";
       shift = undefined;
     } else {
@@ -127,6 +134,23 @@ export function sanitizeState(raw: unknown): StoryState | null {
   } else {
     shift = undefined;
   }
+  const months = (raw: unknown): number[] =>
+    Array.isArray(raw) ? raw.filter((n): n is number => typeof n === "number" && MONTHS.has(n)) : [];
+  const rentPaid = months(s.rentPaid);
+  let rentLate = months(s.rentLate);
+  if (s.day >= 2 && !rentPaid.includes(s.month) && !rentLate.includes(s.month)) rentLate = [...rentLate, s.month];
+  const rentHistory = Array.isArray(s.rentHistory)
+    ? s.rentHistory.filter(
+        (row) =>
+          row &&
+          typeof row.month === "number" &&
+          MONTHS.has(row.month) &&
+          typeof row.day === "number" &&
+          row.day >= 1 &&
+          row.day <= 31 &&
+          row.amount === 500,
+      )
+    : [];
   return {
     v: 2,
     player,
@@ -138,6 +162,9 @@ export function sanitizeState(raw: unknown): StoryState | null {
     met,
     flags: migrateFlags(s.flags as Record<string, unknown>),
     inbox: migrateInbox(s.inbox),
+    rentPaid,
+    rentLate,
+    rentHistory,
     screen,
     placeId: screen === "scene" || screen === "shift" ? placeId ?? "cafe" : undefined,
     shift: screen === "shift" ? shift : undefined,

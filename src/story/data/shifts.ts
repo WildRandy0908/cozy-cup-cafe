@@ -1,7 +1,8 @@
-import type { ShiftDef } from "../types";
+import type { ShiftDef, Weekday } from "../types";
 
-export const SHIFT_BASE = 36;
-export const SHIFT_TIP = 6;
+export const SHIFT_BASE = 42;
+export const SHIFT_TIP = 4;
+export const START_MONEY = 40;
 
 export const SHIFT_ORDERS: { prompt: string; correct: string; options: string[] }[] = [
   {
@@ -98,4 +99,94 @@ export const LEGACY_SHIFT_IDS: Record<string, string> = {
 /** Shift ids where Marlowe is in the kitchen. Later phases can build her route from this list. */
 export function shiftsForCoworker(id: string): string[] {
   return SHIFTS.filter((s) => s.coworkerId === id).map((s) => s.id);
+}
+
+export type ScheduledShift = { weekday: Weekday; slot: "earlyMorning" | "evening" };
+
+/**
+ * Week patterns for the bar. `scheduleForWeek` rotates them.
+ * Dana's texts and `shiftNow` both read this list.
+ */
+export const WEEK_SCHEDULES: ScheduledShift[][] = [
+  [
+    { weekday: "tue", slot: "earlyMorning" },
+    { weekday: "thu", slot: "earlyMorning" },
+    { weekday: "sat", slot: "earlyMorning" },
+    { weekday: "wed", slot: "evening" },
+    { weekday: "fri", slot: "evening" },
+  ],
+  [
+    { weekday: "tue", slot: "earlyMorning" },
+    { weekday: "wed", slot: "earlyMorning" },
+    { weekday: "sat", slot: "earlyMorning" },
+    { weekday: "thu", slot: "evening" },
+    { weekday: "fri", slot: "evening" },
+  ],
+  [
+    { weekday: "mon", slot: "earlyMorning" },
+    { weekday: "thu", slot: "earlyMorning" },
+    { weekday: "sat", slot: "earlyMorning" },
+    { weekday: "wed", slot: "evening" },
+    { weekday: "sat", slot: "evening" },
+  ],
+];
+
+const DAY_NAME: Record<Weekday, string> = {
+  mon: "Mon",
+  tue: "Tue",
+  wed: "Wed",
+  thu: "Thu",
+  fri: "Fri",
+  sat: "Sat",
+  sun: "Sun",
+};
+
+export function scheduleForWeek(week: number): ScheduledShift[] {
+  const i = ((week % WEEK_SCHEDULES.length) + WEEK_SCHEDULES.length) % WEEK_SCHEDULES.length;
+  return WEEK_SCHEDULES[i];
+}
+
+export function shiftIdFor(weekday: Weekday, slot: "earlyMorning" | "evening"): string {
+  return `${weekday}-${slot === "earlyMorning" ? "early" : "evening"}`;
+}
+
+export function shiftTemplate(weekday: Weekday, slot: "earlyMorning" | "evening"): ShiftDef {
+  const id = shiftIdFor(weekday, slot);
+  const found = SHIFTS.find((s) => s.id === id);
+  if (found) return found;
+  const marloweOff = weekday === "fri" && slot === "evening";
+  return {
+    id,
+    locationId: "cafe",
+    weekday,
+    slot,
+    intro:
+      slot === "earlyMorning"
+        ? "You unlock the café while the street is still quiet. The espresso machine needs a minute."
+        : "The day crowd has gone. You take the bar for the evening.",
+    coworkerId: marloweOff ? null : "marlowe",
+    coworkerExpr: "neutral",
+    coworkerLine: marloweOff ? null : "I'm on the ovens. The bar is yours.",
+    coverNote: marloweOff ? "Family dinner. Case is stocked. Don't let the decaf die. — M" : null,
+    goodbye: marloweOff ? null : "That's the shift. I'll close the kitchen.",
+  };
+}
+
+export function shiftById(id: string): ShiftDef | undefined {
+  const found = SHIFTS.find((s) => s.id === id);
+  if (found) return found;
+  const match = /^(mon|tue|wed|thu|fri|sat|sun)-(early|evening)$/.exec(id);
+  if (!match) return undefined;
+  return shiftTemplate(match[1] as Weekday, match[2] === "early" ? "earlyMorning" : "evening");
+}
+
+export function describeSchedule(week: number): string[] {
+  const rows = scheduleForWeek(week);
+  const lines = ["Dana here", "Bar shifts this week:"];
+  for (const row of rows) {
+    lines.push(`${DAY_NAME[row.weekday]} ${row.slot === "earlyMorning" ? "early morning" : "evening"}`);
+  }
+  const fridayOff = rows.some((row) => row.weekday === "fri" && row.slot === "evening");
+  lines.push(fridayOff ? "Marlowe bakes each of those except Friday evening" : "Marlowe is on the bake for all of them");
+  return lines;
 }
