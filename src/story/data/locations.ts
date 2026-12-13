@@ -1,85 +1,117 @@
+import { asset } from "../../game/asset";
+import { BEACH_SHORE, CAFE_INTERIOR, ORCHARD_ROWS } from "../../game/scene";
 import type { LocationDef } from "../types";
 
 /**
  * Places you can walk to. Home and the café start known.
  * Everything else is marked the first time you go.
  * There is no bakery: Marlowe bakes at the Cozy Cup.
- * The orchard on the north road is only trees and a bus.
+ * `scene` is an existing chapter background when one honestly fits.
+ * Otherwise it is a labeled gradient until art is added.
  */
 export const LOCATIONS: LocationDef[] = [
   {
     id: "home",
     name: "Your apartment",
     pin: "Home",
-    blurb: "One room, a bed, a door, and your phone on the nightstand. The schedule on the fridge has your name on the bar and Marlowe's on the bake.",
+    blurb: "One room, a bed by the window, and the door to the street. The schedule on the fridge has your name on the bar and Marlowe's on the bake.",
     hoursNote: "Always open. Coming back does not spend the day.",
-    hours: { slots: ["morning", "afternoon", "evening", "night"] },
+    hours: { slots: ["earlyMorning", "morning", "noon", "afternoon", "evening", "night"] },
     costsTime: false,
     startsUnlocked: true,
     x: 78,
     y: 74,
+    scene: {
+      name: "Your apartment",
+      from: "#E7C8A4",
+      to: "#6B4226",
+      src: asset("art/backgrounds/bg_apartment.webp"),
+      alt: "A small apartment: a bed by the window, a door, and a phone on the nightstand",
+    },
   },
   {
     id: "cafe",
     name: "Cozy Cup Café",
     pin: "Café",
-    blurb: "You work the bar. Marlowe works the ovens. On most shifts you are both here. She is not across town at some other counter.",
-    hoursNote: "Open morning, afternoon, and evening.",
-    hours: { slots: ["morning", "afternoon", "evening"] },
+    blurb: "You work the bar. Marlowe works the ovens. On most shifts you are both here.",
+    hoursNote: "Open from early morning through evening.",
+    hours: { slots: ["earlyMorning", "morning", "noon", "afternoon", "evening"] },
     costsTime: true,
     startsUnlocked: true,
     x: 46,
     y: 60,
     playerJob: "barista",
     coworkerIds: ["marlowe"],
+    scene: CAFE_INTERIOR,
   },
   {
     id: "park",
     name: "Riverside Park",
     pin: "Park",
     blurb: "A path, a few benches, and the river moving slower than the street. People walk dogs and don't ask you for anything.",
-    hoursNote: "Open morning through evening.",
-    hours: { slots: ["morning", "afternoon", "evening"] },
+    hoursNote: "Open morning through evening. Closed early morning and at night.",
+    hours: { slots: ["morning", "noon", "afternoon", "evening"] },
     costsTime: true,
     startsUnlocked: false,
     x: 20,
     y: 38,
+    scene: {
+      name: "Riverside Park",
+      from: "#9BB58A",
+      to: "#2F4A38",
+      src: asset("art/backgrounds/bg_park.webp"),
+      alt: "A riverside path with benches, trees, and a slow river",
+    },
   },
   {
     id: "library",
     name: "City Library",
     pin: "Library",
     blurb: "Quiet rooms, tall windows, and tables nobody rushes you out of. The atlas shelves are in the back.",
-    hoursNote: "Open afternoon and evening. Closed Sundays.",
+    hoursNote: "Open noon through evening. Closed Sundays.",
     hours: {
-      slots: ["afternoon", "evening"],
+      slots: ["noon", "afternoon", "evening"],
       weekdays: ["mon", "tue", "wed", "thu", "fri", "sat"],
     },
     costsTime: true,
     startsUnlocked: false,
     x: 72,
     y: 34,
+    scene: {
+      name: "City Library",
+      from: "#D7CBB4",
+      to: "#4A3C32",
+      src: asset("art/backgrounds/bg_library.webp"),
+      alt: "A quiet library reading room with tall windows and atlas shelves",
+    },
   },
   {
     id: "lantern",
     name: "The Lantern Room",
     pin: "Lantern",
-    blurb: "A small stage, low lights, and a door that sticks. Sets run late, then everyone goes home.",
+    blurb: "A small stage, low lights, and a door that sticks. Sets run in the evening, then everyone goes home.",
     hoursNote: "Open Thursday and Saturday evenings.",
     hours: { slots: ["evening"], weekdays: ["thu", "sat"] },
     costsTime: true,
     startsUnlocked: false,
     x: 70,
     y: 52,
+    scene: {
+      name: "The Lantern Room",
+      from: "#5C4A6A",
+      to: "#1A1218",
+      src: asset("art/backgrounds/bg_lantern.webp"),
+      alt: "A small evening music room with a low stage and warm lamps",
+    },
   },
   {
     id: "orchard",
     name: "North Orchard",
     pin: "Orchard",
     blurb: "Apple trees off the north road, past the last regular bus stop. Ladders, crates, and cold air. Nobody from the café works the rows.",
-    hoursNote: "Weekend mornings and afternoons, September through November.",
+    hoursNote: "Weekend mornings through afternoons, September through November.",
     hours: {
-      slots: ["morning", "afternoon"],
+      slots: ["morning", "noon", "afternoon"],
       weekdays: ["sat", "sun"],
       months: [9, 10, 11],
     },
@@ -87,21 +119,40 @@ export const LOCATIONS: LocationDef[] = [
     startsUnlocked: false,
     x: 50,
     y: 14,
+    scene: ORCHARD_ROWS,
   },
   {
     id: "shore",
     name: "South Shore",
     pin: "Shore",
     blurb: "Wind, a long flat of wet sand, and the city behind you looking smaller than it did on the bus.",
-    hoursNote: "Afternoons and evenings in September and October.",
-    hours: { slots: ["afternoon", "evening"], months: [9, 10] },
+    hoursNote: "Noon through evening in September and October.",
+    hours: { slots: ["noon", "afternoon", "evening"], months: [9, 10] },
     costsTime: true,
     startsUnlocked: false,
     x: 16,
     y: 70,
+    scene: BEACH_SHORE,
   },
 ];
 
 export function locationById(id: string | undefined): LocationDef | undefined {
   return LOCATIONS.find((l) => l.id === id);
+}
+
+export function isImageScene(scene: LocationDef["scene"]): scene is { src: string; alt: string } {
+  return "src" in scene && !("name" in scene);
+}
+
+export function sceneLayers(scene: LocationDef["scene"]): {
+  image?: { src: string; alt: string };
+  placeholder?: { name: string; from: string; to: string };
+} {
+  if ("name" in scene) {
+    return {
+      placeholder: { name: scene.name, from: scene.from, to: scene.to },
+      image: scene.src ? { src: scene.src, alt: scene.alt ?? scene.name } : undefined,
+    };
+  }
+  return { image: scene };
 }

@@ -10,7 +10,7 @@ export const DATED_EVENTS: DatedEvent[] = [
     id: "sep-1",
     month: 9,
     day: 1,
-    slot: "morning",
+    slot: "earlyMorning",
     title: "September 1",
     text: "{Subject} {is} on the bar at the Cozy Cup. Marlowe is on the bake. She is in tomorrow morning. The season runs through the last night of December.",
   },

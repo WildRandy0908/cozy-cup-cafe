@@ -17,14 +17,31 @@ export const MONTH_DAYS: Record<number, number> = { 9: 30, 10: 31, 11: 30, 12: 3
 
 export const MONTH_LABEL: Record<number, string> = { 9: "Sep", 10: "Oct", 11: "Nov", 12: "Dec" };
 
-export const SLOTS: TimeSlot[] = ["morning", "afternoon", "evening", "night"];
+export const SLOTS: TimeSlot[] = ["earlyMorning", "morning", "noon", "afternoon", "evening", "night"];
 
 export const SLOT_LABEL: Record<TimeSlot, string> = {
+  earlyMorning: "Early Morning",
   morning: "Morning",
+  noon: "Noon",
   afternoon: "Afternoon",
   evening: "Evening",
   night: "Night",
 };
+
+/** Phase 1 saves used four names. Those still load. New parts are early morning and noon. */
+export function migrateSlot(slot: string): TimeSlot | null {
+  if (
+    slot === "earlyMorning" ||
+    slot === "morning" ||
+    slot === "noon" ||
+    slot === "afternoon" ||
+    slot === "evening" ||
+    slot === "night"
+  ) {
+    return slot;
+  }
+  return null;
+}
 
 /** Days since September 1, which is Monday. */
 export function dayIndex(month: number, day: number): number {
@@ -64,7 +81,7 @@ export function nextMoment(
   }
   const rolled = addDay(month, day);
   if (!rolled) return "end";
-  return { month: rolled.month, day: rolled.day, slot: "morning" };
+  return { month: rolled.month, day: rolled.day, slot: "earlyMorning" };
 }
 
 export function formatWhen(month: number, day: number, slot: TimeSlot): string {

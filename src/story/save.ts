@@ -1,7 +1,8 @@
 import { LOCATIONS } from "./data/locations";
-import { SHIFTS } from "./data/shifts";
-import { MONTH_DAYS, SLOTS } from "./time";
-import type { Player, StoryState, TimeSlot } from "./types";
+import { LEGACY_SHIFT_IDS, SHIFTS } from "./data/shifts";
+import { THREADS } from "./data/threads";
+import { MONTH_DAYS, migrateSlot } from "./time";
+import type { InboxEntry, Player, StoryState, TimeSlot } from "./types";
 
 /** Kept apart from the chapter save (`cozy-cup-cafe.v1`). */
 export const STORY_STORAGE_KEY = "cozy-cup-cafe.story.v1";
@@ -14,7 +15,6 @@ export type StoryFile = {
   slots: Partial<Record<StorySlotId, StoryState>>;
 };
 
-const SLOTS_SET = new Set<string>(SLOTS);
 const PRONOUNS = new Set(["she", "he", "they", "custom"]);
 const SCREENS = new Set(["bedroom", "map", "scene", "shift", "ending"]);
 const PLACES = new Set(LOCATIONS.map((l) => l.id));
@@ -38,34 +38,85 @@ function asPlayer(v: unknown): Player | null {
   };
 }
 
+const THREAD_IDS = new Set(THREADS.map((t) => t.id));
+
+function migrateShiftId(id: string): string {
+  return LEGACY_SHIFT_IDS[id] ?? id;
+}
+
+function migrateFlags(raw: Record<string, unknown>): StoryState["flags"] {
+  const flags: StoryState["flags"] = {};
+  for (const [k, v] of Object.entries(raw)) {
+    if (typeof v !== "string" && typeof v !== "number" && typeof v !== "boolean") continue;
+    let key = k;
+    for (const [oldId, newId] of Object.entries(LEGACY_SHIFT_IDS)) {
+      key = key.replaceAll(`worked:${oldId}:`, `worked:${newId}:`);
+    }
+    flags[key] = v;
+  }
+  return flags;
+}
+
+function migrateInbox(raw: unknown): Record<string, InboxEntry> {
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
+  const inbox: Record<string, InboxEntry> = {};
+  for (const [id, entry] of Object.entries(raw as Record<string, InboxEntry>)) {
+    if (!THREAD_IDS.has(id) || !entry || typeof entry !== "object") continue;
+    inbox[id] = {
+      read: entry.read === true,
+      replyId: typeof entry.replyId === "string" ? entry.replyId : undefined,
+    };
+  }
+  return inbox;
+}
+
 export function sanitizeState(raw: unknown): StoryState | null {
   if (!raw || typeof raw !== "object") return null;
-  const s = raw as StoryState;
-  if (s.v !== 1) return null;
+  const s = raw as {
+    v: number;
+    player: Player;
+    month: number;
+    day: number;
+    slot: string;
+    money: number;
+    unlocked: string[];
+    met: string[];
+    flags: Record<string, unknown>;
+    inbox?: StoryState["inbox"];
+    screen: StoryState["screen"];
+    placeId?: string;
+    shift?: StoryState["shift"];
+  };
+  if (s.v !== 1 && s.v !== 2) return null;
   const player = asPlayer(s.player);
   if (!player) return null;
   if (!MONTH_DAYS[s.month] || typeof s.day !== "number" || s.day < 1 || s.day > MONTH_DAYS[s.month]) return null;
-  if (typeof s.slot !== "string" || !SLOTS_SET.has(s.slot)) return null;
+  const slot = typeof s.slot === "string" ? migrateSlot(s.slot) : null;
+  if (!slot) return null;
   if (typeof s.money !== "number" || !Number.isFinite(s.money) || s.money < 0 || s.money > 100000) return null;
   if (!Array.isArray(s.unlocked) || !Array.isArray(s.met)) return null;
   const unlocked = s.unlocked.filter((id) => typeof id === "string" && PLACES.has(id));
-  const met = s.met.filter((id) => id === "marlowe" || id === "wren" || id === "saoirse");
+  let met = s.met.filter((id) => id === "marlowe" || id === "wren" || id === "saoirse");
+  if (s.v === 1 && !met.includes("marlowe")) met = ["marlowe", ...met];
   if (!s.flags || typeof s.flags !== "object" || Array.isArray(s.flags)) return null;
   if (typeof s.screen !== "string" || !SCREENS.has(s.screen)) return null;
   const placeId = typeof s.placeId === "string" && PLACES.has(s.placeId) ? s.placeId : undefined;
   let screen = s.screen;
   let shift = s.shift;
+  let migratedSlot: TimeSlot = slot;
   if (screen === "scene" && !placeId) screen = "map";
   if (screen === "shift") {
     const stageOk = shift && (shift.stage === "intro" || shift.stage === "orders" || shift.stage === "summary");
-    if (!shift || !SHIFT_IDS.has(shift.id) || !stageOk) {
+    const shiftId = shift ? migrateShiftId(shift.id) : "";
+    if (!shift || !SHIFT_IDS.has(shiftId) || !stageOk) {
       screen = "bedroom";
       shift = undefined;
     } else {
+      if (shift.id !== shiftId && migratedSlot === "morning") migratedSlot = "earlyMorning";
       const index = Math.max(0, Math.min(3, Math.floor(shift.index) || 0));
       const correct = Math.max(0, Math.min(3, Math.floor(shift.correct) || 0));
       shift = {
-        id: shift.id,
+        id: shiftId,
         stage: shift.stage,
         index,
         correct,
@@ -76,20 +127,17 @@ export function sanitizeState(raw: unknown): StoryState | null {
   } else {
     shift = undefined;
   }
-  const flags: StoryState["flags"] = {};
-  for (const [k, v] of Object.entries(s.flags)) {
-    if (typeof v === "string" || typeof v === "number" || typeof v === "boolean") flags[k] = v;
-  }
   return {
-    v: 1,
+    v: 2,
     player,
     month: s.month,
     day: s.day,
-    slot: s.slot as TimeSlot,
+    slot: migratedSlot,
     money: Math.floor(s.money),
     unlocked: unlocked.includes("home") ? unlocked : ["home", ...unlocked],
-    met: met.includes("marlowe") ? met : ["marlowe", ...met],
-    flags,
+    met,
+    flags: migrateFlags(s.flags as Record<string, unknown>),
+    inbox: migrateInbox(s.inbox),
     screen,
     placeId: screen === "scene" || screen === "shift" ? placeId ?? "cafe" : undefined,
     shift: screen === "shift" ? shift : undefined,

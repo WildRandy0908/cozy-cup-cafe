@@ -52,9 +52,13 @@ Chapter 4 is still "coming soon" in the story.
 
 Story Mode is a separate season on the title screen. It does not use chapter saves or save codes. Those stay in `localStorage` under `cozy-cup-cafe.v1`. The season is `cozy-cup-cafe.story.v1`: an autosave, plus slot 1 and slot 2 from the in-game menu.
 
-You name yourself, pick pronouns, and pick a usual drink. There is no portrait. From September 1 through the night of December 31 you have mornings, afternoons, evenings, and nights. Home is an apartment. The bed advances the clock. The door opens a city map. The phone is a placeholder.
+You name yourself, pick pronouns, and pick a usual drink. There is no portrait. From September 1 through the night of December 31 the day has six parts: early morning, morning, noon, afternoon, evening, and night. Home is an apartment scene. The bed advances the clock. The door opens a city map. Scenes use the same full-screen background, sprite, and dialogue dock as the chapters. Where the repo has no honest background yet, the scene is a soft gradient with the place name.
 
-You are the barista at the Cozy Cup. Marlowe is your coworker and does the baking there. She is on most shifts. There is no bakery on the map. The North Orchard is only trees on the edge of the city. Wren and Saoirse can show up as customers, or out in the city, on the days listed in the data.
+The phone works anywhere except during a shift. Contacts fill in when you meet someone. Marlowe is added on your first shift with her. Messages are short scripted threads: they text first, and you pick a reply. Replies set flags for later.
+
+You are the barista at the Cozy Cup. Opening shifts are early morning on Tuesday, Thursday, and Saturday. Evening shifts are Wednesday and Friday. Marlowe bakes on every shift except Friday evening, when she leaves a note. There is no bakery on the map. The North Orchard uses the chapter orchard painting. The South Shore uses the chapter beach. Wren and Saoirse use their chapter sprites when they appear.
+
+A phase-1 story save still loads. Its four day parts stay morning, afternoon, evening, and night. An old Tuesday morning shift id is read as the new early-morning opening.
 
 Places you have not visited yet are still visible. The first visit marks them, and they stay marked. A visit spends the current part of the day. Going home does not. Shifts pay when you clock out.
 
@@ -62,12 +66,13 @@ Places you have not visited yet are still visible. The first visit marks them, a
 
 Data lives in `src/story/data/`. Copy is plain text. No puns, and no new character art until it has been reviewed.
 
-- **A place:** add an object to `locations.ts`. Set `hours` (time slots, and weekdays or months if it is not always open), `costsTime`, and map `x` / `y`. Leave `startsUnlocked` false so the first visit marks it.
-- **A shift:** add an entry to `shifts.ts`. `coworkerId: "marlowe"` means she is in the kitchen that shift, with a `coworkerLine`. `coworkerId: null` and a `coverNote` means she is off and you run the bar alone. `shiftsForCoworker("marlowe")` is the list a later route can follow. Orders are the `SHIFT_ORDERS` list.
-- **Someone passing through:** add a `DropIn` in `people.ts` for Wren or Saoirse. Use `role: "customer"` at the café and `role: "out"` anywhere else. Do not put Marlowe on another map location. She works at the café.
-- **A holiday or dated scene:** add a `DatedEvent` in `events.ts`. Set `month`, `day`, and an optional `slot`. It shows as a banner that day.
-- **Pronouns in a line:** write `{name}`, `{drink}`, `{subject}`, `{Subject}`, `{object}`, `{possessive}`, `{Possessive}`, `{reflexive}`, `{is}` (is/are), or `{was}` (was/were). `fill()` in `pronouns.ts` does the replacement.
-- **Contacts, hearts, inventory:** people you meet are already in `StoryState.met`. A later phone can read that list. Hearts would be a `Record<characterId, number>` on the save. A shop would spend `money` and append an `inventory` array. Keep using `flags` for one-off facts such as `worked:<shiftId>:<month>-<day>`. Do not write story fields into the chapter save.
+- **A place:** add an object to `locations.ts`. Set `hours`, `costsTime`, map `x` / `y`, and `scene`. `scene` is either `{ src, alt }` for a picture in `public/art/` or `{ name, from, to }` for a gradient until art exists. Leave `startsUnlocked` false so the first visit marks it.
+- **A shift:** add an entry to `shifts.ts`. Slots are `earlyMorning` or `evening`. `coworkerId: "marlowe"` means she is in the kitchen, with a `coworkerLine` and a `goodbye`. `coworkerId: null` and a `coverNote` means she is off. `shiftsForCoworker("marlowe")` is the list a later route can follow.
+- **Someone passing through:** add a `DropIn` in `people.ts` with an `expr` (`neutral`, `happy`, or `awkward`). Use `role: "customer"` at the café and `role: "out"` anywhere else. Do not put Marlowe on another map location.
+- **A text:** add a thread to `threads.ts`. It appears in Messages once that person is in `met`. `incoming` is what they send first. Each reply has `setFlag`. `reactions` is what they send back. A later invite ("meet me at the park Saturday afternoon") is another thread gated on a flag. Hearts would be a `Record<characterId, number>` on the save. A shop app would spend `money` and append an `inventory` array. Keep one-off facts in `flags`, including `worked:<shiftId>:<month>-<day>`.
+- **A holiday:** add a `DatedEvent` in `events.ts`. It is spoken at home during that part of the day.
+- **Pronouns in a line:** `{name}`, `{drink}`, `{subject}`, `{Subject}`, `{object}`, `{possessive}`, `{Possessive}`, `{reflexive}`, `{is}` (is/are), `{was}` (was/were).
+- Do not write story fields into the chapter save.
 
 ## Deploy
 

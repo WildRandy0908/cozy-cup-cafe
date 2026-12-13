@@ -2,21 +2,24 @@ import { DATED_EVENTS } from "./data/events";
 import { locationById } from "./data/locations";
 import { DROP_INS } from "./data/people";
 import { SHIFT_BASE, SHIFT_ORDERS, SHIFT_TIP, SHIFTS } from "./data/shifts";
+import { THREADS } from "./data/threads";
 import { fill } from "./pronouns";
 import { nextMoment, weekdayOf } from "./time";
 import type { DatedEvent, DropIn, Player, ShiftDef, StoryState, TimeSlot } from "./types";
+import type { ThreadDef } from "./data/threads";
 
 export function freshState(player: Player): StoryState {
   return {
-    v: 1,
+    v: 2,
     player,
     month: 9,
     day: 1,
-    slot: "morning",
+    slot: "earlyMorning",
     money: 18,
     unlocked: ["home", "cafe"],
-    met: ["marlowe"],
+    met: [],
     flags: {},
+    inbox: {},
     screen: "bedroom",
   };
 }
@@ -95,7 +98,13 @@ export function openPlace(state: StoryState, id: string): StoryState {
   return { ...state, unlocked, met, screen: "scene", placeId: id, shift: undefined };
 }
 
-export type VisiblePerson = { id: string; name: string; line: string; kind: "coworker" | "customer" | "out" };
+export type VisiblePerson = {
+  id: "marlowe" | "wren" | "saoirse";
+  name: string;
+  line: string;
+  expr: "neutral" | "happy" | "awkward";
+  kind: "coworker" | "customer" | "out";
+};
 
 /** Who you actually see at a place right now, besides a generic room. */
 export function peopleVisible(state: StoryState, where: string): VisiblePerson[] {
@@ -107,6 +116,7 @@ export function peopleVisible(state: StoryState, where: string): VisiblePerson[]
         id: "marlowe",
         name: "Marlowe",
         kind: "coworker",
+        expr: shift.coworkerExpr ?? "neutral",
         line: fill(shift.coworkerLine, state.player),
       });
     }
@@ -116,6 +126,7 @@ export function peopleVisible(state: StoryState, where: string): VisiblePerson[]
       id: drop.who,
       name: drop.who === "wren" ? "Wren" : "Saoirse",
       kind: drop.role === "customer" ? "customer" : "out",
+      expr: drop.expr,
       line: fill(drop.line, state.player),
     });
   }
@@ -193,4 +204,31 @@ export function clockOut(state: StoryState): StoryState {
 
 export function shiftPay(correct: number): number {
   return SHIFT_BASE + SHIFT_TIP * correct;
+}
+
+export function unlockedThreads(state: StoryState): ThreadDef[] {
+  return THREADS.filter((thread) => state.met.includes(thread.who));
+}
+
+export function unreadCount(state: StoryState): number {
+  return unlockedThreads(state).filter((thread) => !state.inbox[thread.id]?.read).length;
+}
+
+export function readThread(state: StoryState, threadId: string): StoryState {
+  const current = state.inbox[threadId];
+  if (current?.read) return state;
+  return { ...state, inbox: { ...state.inbox, [threadId]: { ...current, read: true } } };
+}
+
+export function replyToThread(state: StoryState, threadId: string, replyId: string): StoryState {
+  const thread = THREADS.find((item) => item.id === threadId);
+  const reply = thread?.replies.find((item) => item.id === replyId);
+  if (!thread || !reply) return state;
+  if (state.inbox[threadId]?.replyId) return state;
+  const flags = reply.setFlag ? { ...state.flags, [reply.setFlag]: true } : state.flags;
+  return {
+    ...state,
+    flags,
+    inbox: { ...state.inbox, [threadId]: { replyId, read: true } },
+  };
 }
