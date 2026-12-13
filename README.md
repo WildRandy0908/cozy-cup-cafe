@@ -48,6 +48,27 @@ Chapter 3 is data in `CH3_SCRIPTS` inside `src/game/CozyCupCafe.tsx`. Wren's pla
 
 Chapter 4 is still "coming soon" in the story.
 
+## Story mode
+
+Story Mode is a separate season on the title screen. It does not use chapter saves or save codes. Those stay in `localStorage` under `cozy-cup-cafe.v1`. The season is `cozy-cup-cafe.story.v1`: an autosave, plus slot 1 and slot 2 from the in-game menu.
+
+You name yourself, pick pronouns, and pick a usual drink. There is no portrait. From September 1 through the night of December 31 you have mornings, afternoons, evenings, and nights. Home is an apartment. The bed advances the clock. The door opens a city map. The phone is a placeholder.
+
+You are the barista at the Cozy Cup. Marlowe is your coworker and does the baking there. She is on most shifts. There is no bakery on the map. The North Orchard is only trees on the edge of the city. Wren and Saoirse can show up as customers, or out in the city, on the days listed in the data.
+
+Places you have not visited yet are still visible. The first visit marks them, and they stay marked. A visit spends the current part of the day. Going home does not. Shifts pay when you clock out.
+
+### Adding to the season later
+
+Data lives in `src/story/data/`. Copy is plain text. No puns, and no new character art until it has been reviewed.
+
+- **A place:** add an object to `locations.ts`. Set `hours` (time slots, and weekdays or months if it is not always open), `costsTime`, and map `x` / `y`. Leave `startsUnlocked` false so the first visit marks it.
+- **A shift:** add an entry to `shifts.ts`. `coworkerId: "marlowe"` means she is in the kitchen that shift, with a `coworkerLine`. `coworkerId: null` and a `coverNote` means she is off and you run the bar alone. `shiftsForCoworker("marlowe")` is the list a later route can follow. Orders are the `SHIFT_ORDERS` list.
+- **Someone passing through:** add a `DropIn` in `people.ts` for Wren or Saoirse. Use `role: "customer"` at the café and `role: "out"` anywhere else. Do not put Marlowe on another map location. She works at the café.
+- **A holiday or dated scene:** add a `DatedEvent` in `events.ts`. Set `month`, `day`, and an optional `slot`. It shows as a banner that day.
+- **Pronouns in a line:** write `{name}`, `{drink}`, `{subject}`, `{Subject}`, `{object}`, `{possessive}`, `{Possessive}`, `{reflexive}`, `{is}` (is/are), or `{was}` (was/were). `fill()` in `pronouns.ts` does the replacement.
+- **Contacts, hearts, inventory:** people you meet are already in `StoryState.met`. A later phone can read that list. Hearts would be a `Record<characterId, number>` on the save. A shop would spend `money` and append an `inventory` array. Keep using `flags` for one-off facts such as `worked:<shiftId>:<month>-<day>`. Do not write story fields into the chapter save.
+
 ## Deploy
 
 `.github/workflows/pages.yml` builds the site and publishes `dist` to GitHub Pages on every push to `main`.

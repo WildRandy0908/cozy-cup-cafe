@@ -2,6 +2,7 @@ import { useState, useEffect, useRef, type CSSProperties, type ReactNode, type C
 import { asset } from "./asset";
 import { loadPersisted, savePersisted, systemPrefersDark } from "./persist";
 import { theme } from "./theme";
+import StoryMode from "../story/StoryMode";
 
 type Expr = "neutral" | "happy" | "awkward";
 type Bg = "interior" | "window" | "counter";
@@ -3142,6 +3143,7 @@ export default function CafeDate() {
   const [drinkExtra, setDrinkExtra] = useState<string | null>(null);
   const [runSeed, setRunSeed] = useState<number>(() => newRunSeed());
   const [onTitle, setOnTitle] = useState(true);
+  const [storyOpen, setStoryOpen] = useState(false);
   // Chapter 2 unlocks per character. Progress is kept in localStorage and can also travel as a save code.
   const bootRef = useRef<ReturnType<typeof getInitial> | null>(null);
   if (bootRef.current === null) bootRef.current = getInitial();
@@ -4676,6 +4678,10 @@ export default function CafeDate() {
   }
 
 
+  if (storyOpen) {
+    return <StoryMode onExit={() => setStoryOpen(false)} />;
+  }
+
   if (onTitle) {
     return (
 
@@ -4748,6 +4754,26 @@ export default function CafeDate() {
             }}
           >
             Play
+          </button>
+          <button
+            type="button"
+            onClick={() => setStoryOpen(true)}
+            style={{
+              ...primaryButton,
+              flex: "0 0 auto",
+              width: "100%",
+              maxWidth: 240,
+              minHeight: 48,
+              marginTop: 12,
+              background: "rgba(255, 244, 226, 0.16)",
+              color: "#FFF4E2",
+              border: "1.5px solid rgba(255, 244, 226, 0.75)",
+              boxShadow: "0 4px 12px rgba(20, 10, 5, 0.25)",
+              fontSize: theme.font.body1.fontSize,
+              fontWeight: theme.weight.semibold,
+            }}
+          >
+            Story Mode
           </button>
           <button
             type="button"
