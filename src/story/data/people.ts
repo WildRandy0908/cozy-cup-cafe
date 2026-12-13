@@ -12,6 +12,16 @@ export const PEOPLE: Record<PersonId, PersonDef> = {
     name: "Marlowe",
     phone: "Coworker · baker at the Cozy Cup",
   },
+  ellis: {
+    id: "ellis",
+    name: "Ellis Ward",
+    phone: "Landlord",
+  },
+  dana: {
+    id: "dana",
+    name: "Dana Ruiz",
+    phone: "Owner · Cozy Cup Café",
+  },
   wren: {
     id: "wren",
     name: "Wren",

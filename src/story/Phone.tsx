@@ -2,8 +2,8 @@ import type { CSSProperties } from "react";
 import { sceneChoice, sceneColors, scenePrimary } from "../game/scene";
 import { theme } from "../game/theme";
 import { PEOPLE } from "./data/people";
-import { THREADS } from "./data/threads";
-import { readThread, replyToThread, unlockedThreads } from "./logic";
+import { RENT, RENT_DUE_DAY } from "./data/rent";
+import { listMail, payRent, readThread, rentStatus, replyToThread, unreadCount } from "./logic";
 import { fill } from "./pronouns";
 import { formatWhen } from "./time";
 import type { StoryState } from "./types";
@@ -20,9 +20,9 @@ export function PhoneShell({
 }: {
   dark: boolean;
   state: StoryState;
-  app: "home" | "contacts" | "messages" | "thread";
+  app: "home" | "contacts" | "messages" | "thread" | "rent";
   threadId: string | null;
-  onApp: (app: "home" | "contacts" | "messages") => void;
+  onApp: (app: "home" | "contacts" | "messages" | "rent") => void;
   onThread: (id: string) => void;
   onChange: (next: StoryState) => void;
   onClose: () => void;
@@ -84,9 +84,11 @@ export function PhoneShell({
           </button>
           <button type="button" onClick={() => onApp("messages")} style={card}>
             <strong>Messages</strong>
-            <span style={{ display: "block", color: muted, marginTop: 4 }}>
-              {unlockedThreads(state).filter((t) => !state.inbox[t.id]?.read).length} new
-            </span>
+            <span style={{ display: "block", color: muted, marginTop: 4 }}>{unreadCount(state)} new</span>
+          </button>
+          <button type="button" onClick={() => onApp("rent")} style={{ ...card, gridColumn: "1 / -1" }}>
+            <strong>Rent</strong>
+            <span style={{ display: "block", color: muted, marginTop: 4 }}>${RENT} due on the {RENT_DUE_DAY === 1 ? "1st" : RENT_DUE_DAY}</span>
           </button>
         </div>
       ) : null}
@@ -94,6 +96,7 @@ export function PhoneShell({
       {app === "messages" ? (
         <Messages state={state} muted={muted} accent={accent} card={card} onThread={onThread} />
       ) : null}
+      {app === "rent" ? <RentApp dark={dark} state={state} muted={muted} card={card} onChange={onChange} /> : null}
       {app === "thread" && threadId ? (
         <ThreadView dark={dark} state={state} threadId={threadId} onChange={onChange} />
       ) : null}
@@ -135,9 +138,9 @@ function Messages({
   card: CSSProperties;
   onThread: (id: string) => void;
 }) {
-  const threads = unlockedThreads(state);
+  const threads = listMail(state);
   if (threads.length === 0) {
-    return <p style={{ color: muted }}>No messages yet. Someone has to meet you first.</p>;
+    return <p style={{ color: muted }}>No messages yet.</p>;
   }
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
@@ -149,7 +152,7 @@ function Messages({
           <button key={thread.id} type="button" onClick={() => onThread(thread.id)} style={card}>
             <strong>{person.name}</strong>
             {unread ? <span style={{ color: accent }}> · new</span> : null}
-            <span style={{ display: "block", color: muted, marginTop: 4 }}>{entry?.replyId ? "You replied" : thread.incoming[0]}</span>
+            <span style={{ display: "block", color: muted, marginTop: 4 }}>{entry?.replyId ? "You replied" : thread.lines[0]}</span>
           </button>
         );
       })}
@@ -168,24 +171,25 @@ function ThreadView({
   threadId: string;
   onChange: (next: StoryState) => void;
 }) {
-  const thread = THREADS.find((item) => item.id === threadId);
+  const thread = listMail(state).find((item) => item.id === threadId);
   if (!thread) return null;
   const entry = state.inbox[thread.id];
-  const reply = thread.replies.find((item) => item.id === entry?.replyId);
+  const replies = thread.replies ?? [];
+  const reply = replies.find((item) => item.id === entry?.replyId);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-      {thread.incoming.map((text) => (
+      {thread.lines.map((text) => (
         <Bubble key={text} dark={dark} mine={false} text={fill(text, state.player)} />
       ))}
       {reply ? (
         <>
           <Bubble dark={dark} mine text={fill(reply.text, state.player)} />
-          {(thread.reactions[reply.id] ?? []).map((text) => (
+          {(thread.reactions?.[reply.id] ?? []).map((text) => (
             <Bubble key={text} dark={dark} mine={false} text={fill(text, state.player)} />
           ))}
         </>
       ) : (
-        thread.replies.map((item) => (
+        replies.map((item) => (
           <button
             key={item.id}
             type="button"
@@ -196,6 +200,51 @@ function ThreadView({
           </button>
         ))
       )}
+    </div>
+  );
+}
+
+function RentApp({
+  dark,
+  state,
+  muted,
+  card,
+  onChange,
+}: {
+  dark: boolean;
+  state: StoryState;
+  muted: string;
+  card: CSSProperties;
+  onChange: (next: StoryState) => void;
+}) {
+  const status = rentStatus(state);
+  const paid = status === "paid";
+  const canPay = !paid && state.money >= RENT;
+  const label = status === "paid" ? "Paid this month" : status === "late" ? "Late" : "Due";
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+      <div style={{ ...card, cursor: "default" }}>
+        <strong>Amount due</strong>
+        <span style={{ display: "block", marginTop: 4 }}>${RENT}</span>
+        <span style={{ display: "block", color: muted, marginTop: 8 }}>Due on the 1st</span>
+        <span style={{ display: "block", color: muted, marginTop: 4 }}>You have ${state.money}</span>
+        <span style={{ display: "block", marginTop: 8 }}>{label}</span>
+      </div>
+      <button type="button" disabled={!canPay} onClick={() => onChange(payRent(state))} style={scenePrimary(dark)}>
+        {paid ? "Paid" : "Pay Rent"}
+      </button>
+      <div style={{ ...card, cursor: "default" }}>
+        <strong>Payment history</strong>
+        {state.rentHistory.length === 0 ? (
+          <span style={{ display: "block", color: muted, marginTop: 4 }}>No payments yet</span>
+        ) : (
+          state.rentHistory.map((row) => (
+            <span key={`${row.month}-${row.day}`} style={{ display: "block", color: muted, marginTop: 4 }}>
+              {row.month}/{row.day} · ${row.amount}
+            </span>
+          ))
+        )}
+      </div>
     </div>
   );
 }

@@ -22,7 +22,7 @@ import {
   startShift,
   unreadCount,
 } from "./logic";
-import { CAFE_COUNTER, CITY_MAP, SceneStage, Typewriter, sceneChoice, sceneColors, sceneHud, scenePanel, scenePill, scenePrimary } from "../game/scene";
+import { CAFE_COUNTER, CITY_DAY, CITY_EVENING, CITY_NIGHT, SceneStage, Typewriter, sceneChoice, sceneColors, sceneHud, scenePanel, scenePill, scenePrimary } from "../game/scene";
 import { fill } from "./pronouns";
 import { loadStoryFile, writeAutosave, writeSlot, type StorySlotId } from "./save";
 import { loadPersisted, systemPrefersDark } from "../game/persist";
@@ -377,7 +377,7 @@ function PlayScreen({
 }) {
   const [menu, setMenu] = useState(false);
   const [phone, setPhone] = useState(false);
-  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread">("home");
+  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent">("home");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const onShift = state.screen === "shift";
@@ -559,55 +559,61 @@ function CityMap({
   return (
     <SceneStage
       dark={dark}
-      image={CITY_MAP}
+      sharp
+      image={state.slot === "night" ? CITY_NIGHT : state.slot === "evening" ? CITY_EVENING : CITY_DAY}
       placeholder={{ name: "The city", from: "#D7C4A3", to: "#3A2A22" }}
       hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
+      overlay={
+        <div style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none" }}>
+          <div
+            aria-hidden="true"
+            style={{
+              position: "absolute",
+              left: "4%",
+              right: "4%",
+              top: "16%",
+              height: "46%",
+              borderRadius: 18,
+              background: "rgba(20, 10, 5, 0.42)",
+            }}
+          />
+          {LOCATIONS.map((place) => {
+            const known = state.unlocked.includes(place.id);
+            const placeOpen = isOpen(place.id, state.month, state.day, state.slot);
+            const on = selected === place.id;
+            return (
+              <button
+                key={place.id}
+                type="button"
+                aria-pressed={on}
+                aria-label={`${place.name}. ${known ? "Known." : "Not visited yet."} ${placeOpen ? "Open." : "Closed."}`}
+                onClick={() => setSelected(place.id)}
+                style={{
+                  position: "absolute",
+                  left: `${place.x}%`,
+                  top: `${18 + place.y * 0.4}%`,
+                  transform: "translate(-50%, -50%)",
+                  pointerEvents: "auto",
+                  minHeight: 36,
+                  padding: "4px 8px",
+                  borderRadius: 999,
+                  border: `2px solid ${on ? "#E0A868" : "rgba(255,246,234,0.85)"}`,
+                  background: known ? "rgba(42, 26, 16, 0.88)" : "rgba(20, 10, 5, 0.55)",
+                  color: "#FFF6EA",
+                  font: "inherit",
+                  fontSize: 13,
+                  fontWeight: 600,
+                  cursor: "pointer",
+                  textShadow: "0 1px 2px rgba(0,0,0,0.6)",
+                }}
+              >
+                {known ? "●" : "○"} {place.pin}
+              </button>
+            );
+          })}
+        </div>
+      }
     >
-      <div
-        style={{
-          position: "relative",
-          height: 220,
-          borderRadius: 16,
-          overflow: "hidden",
-          background: colors.map,
-          border: `1px solid ${colors.border}`,
-        }}
-      >
-        <div aria-hidden="true" style={{ position: "absolute", left: 0, top: 0, bottom: 0, width: "18%", background: colors.water }} />
-        <div aria-hidden="true" style={{ position: "absolute", left: "28%", top: 0, width: "44%", height: "28%", background: colors.grass, borderRadius: "0 0 40px 40px" }} />
-        {LOCATIONS.map((place) => {
-          const known = state.unlocked.includes(place.id);
-          const placeOpen = isOpen(place.id, state.month, state.day, state.slot);
-          const on = selected === place.id;
-          return (
-            <button
-              key={place.id}
-              type="button"
-              aria-pressed={on}
-              aria-label={`${place.name}. ${known ? "Known." : "Not visited yet."} ${placeOpen ? "Open." : "Closed."}`}
-              onClick={() => setSelected(place.id)}
-              style={{
-                position: "absolute",
-                left: `${place.x}%`,
-                top: `${place.y}%`,
-                transform: "translate(-50%, -50%)",
-                minHeight: 36,
-                padding: "4px 8px",
-                borderRadius: 999,
-                border: `2px solid ${on ? colors.accent : colors.border}`,
-                background: known ? colors.solid : "transparent",
-                color: colors.text,
-                font: "inherit",
-                fontSize: 13,
-                fontWeight: 600,
-                cursor: "pointer",
-              }}
-            >
-              {known ? "●" : "○"} {place.pin}
-            </button>
-          );
-        })}
-      </div>
       {loc ? (
         <div style={scenePanel(dark)}>
           <div style={kicker(colors)}>{state.unlocked.includes(loc.id) ? "Known" : "Not visited yet"}</div>

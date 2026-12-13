@@ -46,11 +46,16 @@ export type StoryState = {
   money: number;
   /** Location ids the player has learned. Home and the café start here. */
   unlocked: string[];
-  /** People in Contacts. Empty until you meet them. Marlowe joins on your first shift with her. */
+  /** People in Contacts. Marlowe, Ellis, and Dana are there from day one. */
   met: string[];
   flags: Record<string, string | number | boolean>;
   /** Text threads. Missing id means they haven't been opened. */
   inbox: Record<string, InboxEntry>;
+  /** Months (9–12) whose $500 rent has been paid. */
+  rentPaid: number[];
+  /** Months that stayed unpaid after the 1st. Kept after a late payment. */
+  rentLate: number[];
+  rentHistory: { month: number; day: number; amount: number }[];
   screen: StoryScreen;
   placeId?: string;
   shift?: ShiftProgress;
@@ -133,7 +138,7 @@ export type DatedEvent = {
   text: string;
 };
 
-export type PersonId = "marlowe" | "wren" | "saoirse";
+export type PersonId = "marlowe" | "wren" | "saoirse" | "ellis" | "dana";
 
 export type PersonDef = {
   id: PersonId;

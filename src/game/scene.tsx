@@ -42,9 +42,17 @@ export const ORCHARD_ROWS = {
   src: asset("art/backgrounds/bg_orchard_rows.webp"),
   alt: "Rows of apple trees heavy with red fruit, a wooden ladder and baskets in the golden afternoon light",
 };
-export const CITY_MAP = {
-  src: asset("art/backgrounds/bg_city.webp"),
-  alt: "An illustrated map of the city, with the café, the apartment, the park, the library, the music room, the orchard, and the shore",
+export const CITY_DAY = {
+  src: asset("art/backgrounds/bg_city_day.webp"),
+  alt: "The city street in daylight, with shops and trees",
+};
+export const CITY_EVENING = {
+  src: asset("art/backgrounds/bg_city_evening.webp"),
+  alt: "The same city street at sunset",
+};
+export const CITY_NIGHT = {
+  src: asset("art/backgrounds/bg_city_night.webp"),
+  alt: "The same city street at night",
 };
 export const BEACH_SHORE = {
   src: asset("art/backgrounds/bg_beach_shore.webp"),
@@ -114,6 +122,8 @@ export function SceneStage({
   placeholder,
   speaker,
   hud,
+  overlay,
+  sharp,
   onSkip,
   children,
 }: {
@@ -122,6 +132,9 @@ export function SceneStage({
   placeholder?: { name: string; from: string; to: string };
   speaker?: { who: SpeakerId; expr: Expr };
   hud?: ReactNode;
+  overlay?: ReactNode;
+  /** Map screens keep the photo sharp. Story scenes keep the chapter blur. */
+  sharp?: boolean;
   onSkip?: () => void;
   children: ReactNode;
 }) {
@@ -154,7 +167,7 @@ export function SceneStage({
               transform: "translateX(-50%)",
               height: "106%",
               aspectRatio: "16 / 9",
-              filter: "blur(3px)",
+              filter: sharp ? "none" : "blur(3px)",
             }}
           >
             <img
@@ -177,7 +190,9 @@ export function SceneStage({
           style={{
             position: "absolute",
             inset: 0,
-            background: dark
+            background: sharp
+              ? "linear-gradient(to bottom, rgba(20, 10, 5, 0.12), rgba(20, 10, 5, 0.28))"
+              : dark
               ? "linear-gradient(to bottom, rgba(20, 10, 5, 0.34) 0%, rgba(20, 10, 5, 0.22) 35%, rgba(20, 10, 5, 0.40) 70%, rgba(20, 10, 5, 0.62) 100%)"
               : "linear-gradient(to bottom, rgba(36, 20, 12, 0.10) 0%, rgba(36, 20, 12, 0.04) 35%, rgba(36, 20, 12, 0.16) 70%, rgba(36, 20, 12, 0.34) 100%)",
           }}
@@ -216,6 +231,7 @@ export function SceneStage({
           <SceneSprite who={speaker.who} expr={speaker.expr} />
         </div>
       ) : null}
+      {overlay}
       {hud}
       <div
         style={{

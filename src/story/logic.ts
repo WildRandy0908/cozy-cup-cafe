@@ -1,10 +1,12 @@
 import { DATED_EVENTS } from "./data/events";
 import { locationById } from "./data/locations";
 import { DROP_INS } from "./data/people";
-import { SHIFT_BASE, SHIFT_ORDERS, SHIFT_TIP, SHIFTS } from "./data/shifts";
+import { RENT } from "./data/rent";
+import { SHIFT_BASE, SHIFT_ORDERS, SHIFT_TIP, START_MONEY, scheduleForWeek, shiftById, shiftTemplate } from "./data/shifts";
+import { calendarMail, type MailItem } from "./data/mail";
 import { THREADS } from "./data/threads";
 import { fill } from "./pronouns";
-import { nextMoment, weekdayOf } from "./time";
+import { dayIndex, nextMoment, weekdayOf } from "./time";
 import type { DatedEvent, DropIn, Player, ShiftDef, StoryState, TimeSlot } from "./types";
 import type { ThreadDef } from "./data/threads";
 
@@ -15,11 +17,14 @@ export function freshState(player: Player): StoryState {
     month: 9,
     day: 1,
     slot: "earlyMorning",
-    money: 18,
+    money: START_MONEY,
     unlocked: ["home", "cafe"],
-    met: [],
+    met: ["marlowe", "ellis", "dana"],
     flags: {},
     inbox: {},
+    rentPaid: [],
+    rentLate: [],
+    rentHistory: [],
     screen: "bedroom",
   };
 }
@@ -33,9 +38,17 @@ export function isOpen(id: string, month: number, day: number, slot: TimeSlot): 
   return hours.slots.includes(slot);
 }
 
+export function weekNumber(month: number, day: number): number {
+  return Math.floor(dayIndex(month, day) / 7);
+}
+
 export function shiftNow(state: Pick<StoryState, "month" | "day" | "slot">): ShiftDef | undefined {
   const weekday = weekdayOf(state.month, state.day);
-  return SHIFTS.find((s) => s.slot === state.slot && s.weekday === weekday);
+  const row = scheduleForWeek(weekNumber(state.month, state.day)).find(
+    (item) => item.weekday === weekday && item.slot === state.slot,
+  );
+  if (!row) return undefined;
+  return shiftTemplate(row.weekday, row.slot);
 }
 
 export function workedKey(shiftId: string, month: number, day: number): string {
@@ -65,11 +78,25 @@ function addMet(met: string[], ids: string[]): string[] {
   return next;
 }
 
+function noteMissedShift(state: StoryState): StoryState {
+  const shift = shiftNow(state);
+  if (!shift || alreadyWorked(state, shift.id)) return state;
+  const id = `dana-missed-${state.month}-${state.day}-${state.slot}`;
+  if (state.inbox[id]) return state;
+  return { ...state, inbox: { ...state.inbox, [id]: { read: false } } };
+}
+
+function noteLateRent(state: StoryState): StoryState {
+  if (state.day < 2 || state.rentPaid.includes(state.month) || state.rentLate.includes(state.month)) return state;
+  return { ...state, rentLate: [...state.rentLate, state.month] };
+}
+
 function step(state: StoryState, screen: StoryState["screen"]): StoryState {
-  const n = nextMoment(state.month, state.day, state.slot);
+  const marked = noteLateRent(noteMissedShift(state));
+  const n = nextMoment(marked.month, marked.day, marked.slot);
   if (n === "end") {
     return {
-      ...state,
+      ...marked,
       month: 12,
       day: 31,
       slot: "night",
@@ -78,7 +105,7 @@ function step(state: StoryState, screen: StoryState["screen"]): StoryState {
       shift: undefined,
     };
   }
-  return { ...state, ...n, screen, placeId: undefined, shift: undefined };
+  return noteLateRent({ ...marked, ...n, screen, placeId: undefined, shift: undefined });
 }
 
 export function sleep(state: StoryState): StoryState {
@@ -190,7 +217,7 @@ export function nextOrder(state: StoryState): StoryState {
 
 export function clockOut(state: StoryState): StoryState {
   if (!state.shift || state.shift.stage !== "summary") return state;
-  const shift = SHIFTS.find((s) => s.id === state.shift?.id);
+  const shift = shiftById(state.shift.id);
   if (!shift) return step(state, "map");
   const key = workedKey(shift.id, state.month, state.day);
   const flags = { ...state.flags };
@@ -198,6 +225,7 @@ export function clockOut(state: StoryState): StoryState {
   if (flags[key] !== true) {
     money += SHIFT_BASE + SHIFT_TIP * state.shift.correct;
     flags[key] = true;
+    flags.workedOnce = true;
   }
   return step({ ...state, money, flags }, "map");
 }
@@ -207,11 +235,45 @@ export function shiftPay(correct: number): number {
 }
 
 export function unlockedThreads(state: StoryState): ThreadDef[] {
-  return THREADS.filter((thread) => state.met.includes(thread.who));
+  return THREADS.filter(
+    (thread) => state.met.includes(thread.who) && (!thread.afterFlag || state.flags[thread.afterFlag] === true),
+  );
+}
+
+export const RENT_AMOUNT = RENT;
+
+export function rentStatus(state: StoryState): "paid" | "due" | "late" {
+  if (state.rentPaid.includes(state.month)) return "paid";
+  if (state.day >= 2 || state.rentLate.includes(state.month)) return "late";
+  return "due";
+}
+
+export function payRent(state: StoryState): StoryState {
+  if (state.money < RENT || state.rentPaid.includes(state.month)) return state;
+  const late = state.day >= 2 || state.rentLate.includes(state.month);
+  return {
+    ...state,
+    money: state.money - RENT,
+    rentPaid: [...state.rentPaid, state.month],
+    rentLate: late && !state.rentLate.includes(state.month) ? [...state.rentLate, state.month] : state.rentLate,
+    rentHistory: [...state.rentHistory, { month: state.month, day: state.day, amount: RENT }],
+  };
+}
+
+export function listMail(state: StoryState): MailItem[] {
+  const scripted: MailItem[] = unlockedThreads(state).map((thread) => ({
+    id: thread.id,
+    who: thread.who,
+    lines: thread.incoming,
+    replies: thread.replies,
+    reactions: thread.reactions,
+  }));
+  const extra = calendarMail(state).filter((item) => !scripted.some((row) => row.id === item.id));
+  return [...scripted, ...extra];
 }
 
 export function unreadCount(state: StoryState): number {
-  return unlockedThreads(state).filter((thread) => !state.inbox[thread.id]?.read).length;
+  return listMail(state).filter((item) => !state.inbox[item.id]?.read).length;
 }
 
 export function readThread(state: StoryState, threadId: string): StoryState {

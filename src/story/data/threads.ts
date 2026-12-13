@@ -16,6 +16,8 @@ export type ThreadReply = {
 export type ThreadDef = {
   id: string;
   who: PersonId;
+  /** If set, the thread waits until this flag is true. */
+  afterFlag?: string;
   incoming: string[];
   replies: ThreadReply[];
   reactions: Record<string, string[]>;
@@ -25,6 +27,7 @@ export const THREADS: ThreadDef[] = [
   {
     id: "marlowe-after-shift",
     who: "marlowe",
+    afterFlag: "workedOnce",
     incoming: [
       "hey",
       "you did fine on the bar",
