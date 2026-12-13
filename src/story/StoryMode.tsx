@@ -1,12 +1,22 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isImageScene, LOCATIONS, locationById, sceneLayers } from "./data/locations";
-import { SHIFT_ORDERS, SHIFTS } from "./data/shifts";
+import { meetingBeats } from "./data/meetings";
+import { marloweShiftVoice } from "./data/marlowe";
+import { startBond } from "./data/bonds";
+import { SHIFT_ORDERS, shiftById } from "./data/shifts";
+import { TALKS } from "./data/talks";
+import { workEventById } from "./data/work";
 import { PhoneShell } from "./Phone";
 import {
+  advanceMeeting,
   alreadyWorked,
   answerOrder,
+  chooseMeeting,
+  chooseShiftEvent,
+  chooseTalk,
   clockOut,
   eventsNow,
+  finishEvent,
   finishScene,
   freshState,
   goToMap,
@@ -377,8 +387,9 @@ function PlayScreen({
 }) {
   const [menu, setMenu] = useState(false);
   const [phone, setPhone] = useState(false);
-  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent">("home");
+  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact">("home");
   const [threadId, setThreadId] = useState<string | null>(null);
+  const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const onShift = state.screen === "shift";
   const unread = unreadCount(state);
@@ -408,9 +419,11 @@ function PlayScreen({
     ) : state.screen === "bedroom" ? (
       <Bedroom dark={dark} state={state} unread={unread} onSleep={() => update(sleep)} onMap={() => update(goToMap)} onPhone={openPhone} onMenu={() => setMenu(true)} />
     ) : state.screen === "scene" ? (
-      <PlaceScene dark={dark} state={state} unread={unread} onDone={() => update(finishScene)} onPhone={openPhone} onMenu={() => setMenu(true)} />
+      <PlaceScene dark={dark} state={state} unread={unread} update={update} onDone={() => update(finishScene)} onPhone={openPhone} onMenu={() => setMenu(true)} />
     ) : state.screen === "shift" ? (
       <ShiftView colors={colors} dark={dark} state={state} update={update} onMenu={() => setMenu(true)} />
+    ) : state.screen === "meeting" ? (
+      <MeetingView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
     ) : (
       <Ending dark={dark} state={state} onExit={onExit} />
     );
@@ -445,8 +458,13 @@ function PlayScreen({
           state={state}
           app={phoneApp}
           threadId={threadId}
+          contactId={contactId}
           onApp={setPhoneApp}
           onThread={openThread}
+          onContact={(id) => {
+            setContactId(id);
+            setPhoneApp("contact");
+          }}
           onChange={(next) => update(() => next)}
           onClose={() => setPhone(false)}
         />
@@ -647,6 +665,7 @@ function PlaceScene({
   dark,
   state,
   unread,
+  update,
   onDone,
   onPhone,
   onMenu,
@@ -654,6 +673,7 @@ function PlaceScene({
   dark: boolean;
   state: StoryState;
   unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
   onDone: () => void;
   onPhone: () => void;
   onMenu: () => void;
@@ -664,8 +684,16 @@ function PlaceScene({
   const people = peopleVisible(state, loc.id);
   const lines: ScriptLine[] = [{ text: fill(loc.blurb, state.player) }];
   if (loc.id === "cafe") lines.push({ text: fill("You stay on the customer side and order a {drink}.", state.player) });
-  if (shift && !shift.coworkerLine && shift.coverNote) lines.push({ text: `A note from Marlowe. ${shift.coverNote}` });
+  if (shift && shift.coworkerId !== "marlowe" && shift.coverNote) lines.push({ text: `A note from Marlowe. ${shift.coverNote}` });
   for (const person of people) lines.push({ text: person.line, who: person.id, expr: person.expr, name: person.name });
+  const here = `${state.month}-${state.day}-${state.slot}`;
+  const talker = people.find((person) => {
+    if (!TALKS[person.id]) return false;
+    if (state.flags[`metSlot:${person.id}`] === here) return false;
+    return true;
+  });
+  const talkKey = talker ? `talked:${talker.id}:${here}` : "";
+  const talkPick = talker && typeof state.flags[talkKey] === "string" ? TALKS[talker.id]?.find((choice) => choice.id === state.flags[talkKey]) : undefined;
   const layers = sceneLayers(loc.scene);
   return (
     <SceneStage
@@ -676,9 +704,19 @@ function PlaceScene({
       hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
     >
       <Script dark={dark} lines={lines} />
-      <button type="button" onClick={onDone} style={scenePrimary(dark)}>
-        {loc.costsTime ? "Head back" : "Done"}
-      </button>
+      {talker && !talkPick
+        ? TALKS[talker.id]?.map((choice) => (
+            <button key={choice.id} type="button" onClick={() => update((current) => chooseTalk(current, talker.id, choice.id))} style={sceneChoice(dark)}>
+              {choice.label}
+            </button>
+          ))
+        : null}
+      {talkPick ? <div style={scenePanel(dark)}>{talkPick.reply}</div> : null}
+      {!talker || talkPick ? (
+        <button type="button" onClick={onDone} style={scenePrimary(dark)}>
+          {loc.costsTime ? "Head back" : "Done"}
+        </button>
+      ) : null}
     </SceneStage>
   );
 }
@@ -697,7 +735,7 @@ function ShiftView({
   onMenu: () => void;
 }) {
   const progress = state.shift;
-  const shift = SHIFTS.find((item) => item.id === progress?.id);
+  const shift = progress ? shiftById(progress.id) : undefined;
   if (!progress || !shift) return null;
   const people = peopleVisible(state, "cafe").filter((person) => person.kind !== "coworker" || shift.coworkerLine);
   const customers = people.filter((person) => person.id !== "marlowe");
@@ -705,11 +743,12 @@ function ShiftView({
   const plate = image && isImageScene(image) ? image : CAFE_COUNTER;
   if (progress.stage === "intro") {
     const lines: ScriptLine[] = [{ text: fill(shift.intro, state.player) }];
-    if (shift.coworkerLine) {
+    if (shift.coworkerId === "marlowe") {
+      const voice = marloweShiftVoice(state.bonds.marlowe ?? startBond());
       lines.push({
-        text: fill(shift.coworkerLine, state.player),
+        text: fill(voice.line, state.player),
         who: "marlowe",
-        expr: shift.coworkerExpr ?? "neutral",
+        expr: voice.expr,
         name: "Marlowe",
       });
     } else if (shift.coverNote) {
@@ -731,13 +770,42 @@ function ShiftView({
       </SceneStage>
     );
   }
+  if (progress.stage === "event") {
+    const event = progress.eventId ? workEventById(progress.eventId) : undefined;
+    const picked = event?.choices.find((choice) => choice.id === progress.eventChoice);
+    return (
+      <SceneStage
+        dark={dark}
+        image={CAFE_COUNTER}
+        speaker={event?.speaker ? { who: event.speaker, expr: event.expr ?? "neutral" } : undefined}
+        hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
+      >
+        <div style={scenePanel(dark)}>{event?.text ?? "The shift moves on."}</div>
+        {picked ? (
+          <>
+            <div style={scenePanel(dark)}>{picked.reply}</div>
+            <button type="button" onClick={() => update(finishEvent)} style={scenePrimary(dark)}>
+              Back to the bar
+            </button>
+          </>
+        ) : (
+          event?.choices.map((choice) => (
+            <button key={choice.id} type="button" onClick={() => update((current) => chooseShiftEvent(current, choice.id))} style={sceneChoice(dark)}>
+              {choice.label}
+            </button>
+          ))
+        )}
+      </SceneStage>
+    );
+  }
   if (progress.stage === "summary") {
-    const pay = shiftPay(progress.correct);
+    const pay = shiftPay(progress.correct) + (progress.eventPay ?? 0);
     const lines: ScriptLine[] = [
       { text: `You got ${progress.correct} of 3 orders right. Pay for the shift is $${pay}.` },
     ];
-    if (shift.coworkerId && shift.goodbye) {
-      lines.push({ text: shift.goodbye, who: "marlowe", expr: "happy", name: "Marlowe" });
+    if (shift.coworkerId === "marlowe") {
+      const voice = marloweShiftVoice(state.bonds.marlowe ?? startBond());
+      lines.push({ text: voice.goodbye, who: "marlowe", expr: voice.expr, name: "Marlowe" });
     } else {
       lines.push({ text: "You lock the bar yourself. The kitchen was already dark." });
     }
@@ -779,6 +847,61 @@ function ShiftView({
         order.options.map((option) => (
           <button key={option} type="button" onClick={() => update((s) => answerOrder(s, option))} style={sceneChoice(dark)}>
             {option}
+          </button>
+        ))
+      )}
+    </SceneStage>
+  );
+}
+
+function MeetingView({
+  dark,
+  state,
+  unread,
+  update,
+  onPhone,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onPhone: () => void;
+  onMenu: () => void;
+}) {
+  const meeting = state.meeting;
+  if (!meeting) return null;
+  const beats = meetingBeats(meeting.who, state.placeId);
+  const beat = beats[meeting.beat];
+  if (!beat) return null;
+  const loc = locationById(state.placeId ?? "cafe");
+  const layers = loc ? sceneLayers(loc.scene) : undefined;
+  const name = meeting.who === "wren" ? "Wren" : "Saoirse";
+  const c = sceneColors(dark);
+  return (
+    <SceneStage
+      dark={dark}
+      image={layers?.image}
+      placeholder={layers?.placeholder}
+      speaker={{ who: meeting.who, expr: beat.expr ?? "neutral" }}
+      hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
+    >
+      <div style={scenePanel(dark)}>{beat.scene}</div>
+      <div style={scenePanel(dark)}>
+        <div style={{ color: c.accent, letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12, fontWeight: 600 }}>{name}</div>
+        <p style={{ margin: 0 }}>{beat.line}</p>
+      </div>
+      {meeting.reply ? (
+        <>
+          <div style={scenePanel(dark)}>{meeting.reply}</div>
+          <button type="button" onClick={() => update(advanceMeeting)} style={scenePrimary(dark)}>
+            {meeting.beat + 1 >= beats.length ? "That's enough for now" : "Continue"}
+          </button>
+        </>
+      ) : (
+        beat.choices.map((choice) => (
+          <button key={choice.id} type="button" onClick={() => update((current) => chooseMeeting(current, choice.id))} style={sceneChoice(dark)}>
+            {choice.label}
           </button>
         ))
       )}

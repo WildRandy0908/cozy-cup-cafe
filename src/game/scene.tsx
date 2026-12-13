@@ -97,6 +97,10 @@ export function Typewriter({ text, skip, onDone }: { text: string; skip: number;
   );
 }
 
+export function closeArt(who: SpeakerId, expr: Expr = "neutral"): string {
+  return CLOSE[who][expr];
+}
+
 export function SceneSprite({ who, expr }: { who: SpeakerId; expr: Expr }) {
   const mood = expr === "happy" ? "happy and blushing" : expr === "awkward" ? "looking a little awkward" : "smiling gently";
   const name = who === "marlowe" ? "Marlowe" : who === "wren" ? "Wren" : "Saoirse";
