@@ -20,7 +20,7 @@ export type StoryFile = {
 };
 
 const PRONOUNS = new Set(["she", "he", "they", "custom"]);
-const SCREENS = new Set(["bedroom", "map", "scene", "shift", "meeting", "outing", "date", "ending"]);
+const SCREENS = new Set(["bedroom", "map", "scene", "shift", "meeting", "outing", "date", "mall", "shop", "call", "ending"]);
 const STARTERS = ["marlowe", "ellis", "dana", "mom"] as const;
 const PLACES = new Set(LOCATIONS.map((l) => l.id));
 const PEOPLE = new Set(["marlowe", "wren", "saoirse", "ellis", "dana", "mom", "vera", "lucia"]);
@@ -67,7 +67,7 @@ function migrateInbox(raw: unknown): Record<string, InboxEntry> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const inbox: Record<string, InboxEntry> = {};
   for (const [id, entry] of Object.entries(raw as Record<string, InboxEntry>)) {
-    const known = THREAD_IDS.has(id) || /^(ellis|dana|marlowe|mom|saoirse)-[a-z0-9-]+$/.test(id);
+    const known = THREAD_IDS.has(id) || /^(ellis|dana|marlowe|mom|saoirse|wren)-[a-z0-9-]+$/.test(id);
     if (!known || !entry || typeof entry !== "object") continue;
     inbox[id] = {
       read: entry.read === true,
@@ -100,8 +100,10 @@ export function sanitizeState(raw: unknown): StoryState | null {
     meeting?: Meeting;
     outing?: OutingProgress;
     date?: DateProgress;
-    inventory?: string[];
+    inventory?: unknown;
     chat?: Record<string, ChatLine[]>;
+    shop?: string;
+    call?: { who?: string; kind?: string; from?: string; placeId?: string };
   };
   if (s.v !== 1 && s.v !== 2) return null;
   const player = asPlayer(s.player);
@@ -195,8 +197,8 @@ export function sanitizeState(raw: unknown): StoryState | null {
   let date: DateProgress | undefined;
   if (screen === "date") {
     const rawDate = s.date;
-    const who = rawDate?.who === "marlowe" || rawDate?.who === "saoirse" ? rawDate.who : undefined;
-    const beats = who ? (who === "marlowe" ? 10 : 10) : 0;
+    const who = rawDate?.who === "marlowe" || rawDate?.who === "saoirse" || rawDate?.who === "wren" ? rawDate.who : undefined;
+    const beats = who ? 10 : 0;
     const beat = rawDate && typeof rawDate.beat === "number" ? Math.floor(rawDate.beat) : -1;
     const stage = rawDate?.stage === "play" || rawDate?.stage === "goodnight" || rawDate?.stage === "end" ? rawDate.stage : undefined;
     if (!who || beat < 0 || beat >= beats || !stage) screen = "map";
@@ -212,9 +214,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
     }
   }
   const bonds = migrateBonds(s.bonds, met);
-  const inventory = Array.isArray(s.inventory)
-    ? s.inventory.filter((item): item is string => typeof item === "string" && item.length > 0 && item.length < 40).slice(0, 40)
-    : [];
+  const inventory = cleanInventory(s.inventory);
   return {
     v: 2,
     player,
@@ -233,12 +233,37 @@ export function sanitizeState(raw: unknown): StoryState | null {
     inventory,
     chat: cleanChat(s.chat),
     screen,
-    placeId: screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" ? placeId ?? (screen === "date" ? "orchard" : "cafe") : undefined,
+    placeId: screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" || screen === "mall" || screen === "shop" || screen === "call" ? placeId ?? (screen === "mall" || screen === "shop" ? "mall" : screen === "date" ? "orchard" : "cafe") : undefined,
+    shop: screen === "shop" && (s.shop === "florist" || s.shop === "plush") ? s.shop : undefined,
+    call:
+      screen === "call" && s.call && typeof s.call.who === "string" && PEOPLE.has(s.call.who) && (s.call.kind === "chat" || s.call.kind === "hangout")
+        ? {
+            who: s.call.who,
+            kind: s.call.kind,
+            from: s.call.from === "bedroom" || s.call.from === "map" || s.call.from === "scene" ? s.call.from : "map",
+            placeId: typeof s.call.placeId === "string" ? s.call.placeId : undefined,
+          }
+        : undefined,
     shift: screen === "shift" ? shift : undefined,
     meeting: screen === "meeting" ? meeting : undefined,
     outing: screen === "outing" ? outing : undefined,
     date: screen === "date" ? date : undefined,
   };
+}
+
+function cleanInventory(raw: unknown): StoryState["inventory"] {
+  if (!Array.isArray(raw)) return [];
+  const totals = new Map<string, number>();
+  for (const entry of raw) {
+    if (typeof entry === "string" && entry.length > 0 && entry.length < 40) {
+      totals.set(entry, (totals.get(entry) ?? 0) + 1);
+    } else if (entry && typeof entry === "object" && typeof (entry as { id?: string }).id === "string") {
+      const id = (entry as { id: string }).id.slice(0, 40);
+      const qty = Math.max(0, Math.min(99, Math.floor((entry as { qty?: number }).qty ?? 1)));
+      if (id) totals.set(id, (totals.get(id) ?? 0) + qty);
+    }
+  }
+  return [...totals.entries()].filter(([, qty]) => qty > 0).map(([id, qty]) => ({ id, qty }));
 }
 
 function cleanChat(raw: unknown): StoryState["chat"] {

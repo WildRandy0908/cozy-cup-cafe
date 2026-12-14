@@ -1,10 +1,13 @@
 import { useEffect, useState, type CSSProperties } from "react";
+import { asset } from "../game/asset";
 import { Typewriter, closeArt, sceneChoice, sceneColors, scenePrimary } from "../game/scene";
 import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
-import { listMail, payRent, readPerson, rentStatus, replyToThread, startText, textedToday, unreadCount } from "./logic";
+import { bondReady, calledToday, listMail, payRent, readPerson, rentStatus, replyToThread, startText, textedToday, unreadCount } from "./logic";
+import { chatScript, hangoutScript } from "./data/calls";
+import { itemCategory, itemName } from "./data/items";
 import { topicsFor } from "./data/topics";
 import { withTone } from "./marks";
 import { fill } from "./pronouns";
@@ -31,18 +34,21 @@ export function PhoneShell({
   onContact,
   onChange,
   onClose,
+  onStartCall,
 }: {
   dark: boolean;
   state: StoryState;
-  app: "home" | "contacts" | "messages" | "thread" | "rent" | "contact";
+  app: "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory";
   threadId: string | null;
   contactId: string | null;
-  onApp: (app: "home" | "contacts" | "messages" | "rent" | "contact") => void;
+  onApp: (app: "home" | "contacts" | "messages" | "rent" | "contact" | "inventory") => void;
   onThread: (id: string) => void;
   onContact: (id: string) => void;
   onChange: (next: StoryState) => void;
   onClose: () => void;
+  onStartCall: (who: string, kind: "chat" | "hangout") => void;
 }) {
+  const [photo, setPhoto] = useState<string | null>(null);
   const c = sceneColors(dark);
   const accent = c.accent;
   const page = dark ? "#1A120E" : "#F6F1EA";
@@ -60,10 +66,11 @@ export function PhoneShell({
     cursor: "pointer",
   };
   const unread = unreadCount(state);
-  const apps: { id: "messages" | "contacts" | "rent"; label: string; glyph: string; badge?: number }[] = [
-    { id: "messages", label: "Messages", glyph: "✉", badge: unread },
+  const apps: { id: "messages" | "contacts" | "rent" | "inventory"; label: string; glyph: string; badge?: number }[] = [
+    { id: "messages", label: "Messages", glyph: "mail", badge: unread },
     { id: "contacts", label: "Contacts", glyph: "person", badge: 0 },
-    { id: "rent", label: "Rent", glyph: "$", badge: 0 },
+    { id: "rent", label: "Rent", glyph: "rent", badge: 0 },
+    { id: "inventory", label: "Inventory", glyph: "bag", badge: 0 },
   ];
   return (
     <div
@@ -133,7 +140,7 @@ export function PhoneShell({
             {apps.map((item) => (
               <button key={item.id} type="button" onClick={() => onApp(item.id)} style={iconButton}>
                 <span style={{ ...iconFace, background: item.id === "rent" ? "#34C759" : item.id === "messages" ? "#34C759" : "#8E8E93", color: "#fff" }}>
-                  {item.glyph === "person" ? <PersonGlyph /> : item.glyph}
+                  <AppGlyph name={item.glyph} />
                   {item.badge ? <span style={badgeStyle}>{item.badge}</span> : null}
                 </span>
                 <span style={iconLabel}>{item.label}</span>
@@ -148,7 +155,7 @@ export function PhoneShell({
             {apps.map((item) => (
               <button key={`dock-${item.id}`} type="button" onClick={() => onApp(item.id)} style={iconButton}>
                 <span style={{ ...iconFace, background: item.id === "contacts" ? "#8E8E93" : "#34C759", color: "#fff" }}>
-                  {item.glyph === "person" ? <PersonGlyph /> : item.glyph}
+                  <AppGlyph name={item.glyph} />
                   {item.badge ? <span style={badgeStyle}>{item.badge}</span> : null}
                 </span>
               </button>
@@ -158,12 +165,20 @@ export function PhoneShell({
       ) : null}
       {app === "contacts" ? <Contacts state={state} muted={muted} accent={accent} card={card} onContact={onContact} /> : null}
       {app === "contact" && contactId ? (
-        <ContactDetail state={state} contactId={contactId} onThread={onThread} onBack={() => onApp("contacts")} />
+        <ContactDetail
+          state={state}
+          contactId={contactId}
+          onThread={onThread}
+          onBack={() => onApp("contacts")}
+          onPhoto={() => setPhoto(contactId)}
+          onStartCall={onStartCall}
+        />
       ) : null}
       {app === "messages" ? (
         <Messages state={state} muted={muted} accent={accent} card={card} onThread={onThread} />
       ) : null}
       {app === "rent" ? <RentApp dark={dark} state={state} muted={muted} card={card} onChange={onChange} /> : null}
+      {app === "inventory" ? <InventoryApp state={state} muted={muted} /> : null}
       {app === "thread" && threadId ? (
         <ThreadView dark={dark} state={state} threadId={threadId} onChange={onChange} />
       ) : null}
@@ -171,6 +186,7 @@ export function PhoneShell({
           </div>
         </div>
       </div>
+      {photo ? <PortraitViewer id={photo} onClose={() => setPhoto(null)} /> : null}
     </div>
   );
 }
@@ -255,17 +271,34 @@ function ContactDetail({
   contactId,
   onThread,
   onBack,
+  onPhoto,
+  onStartCall,
 }: {
   state: StoryState;
   contactId: string;
   onThread: (id: string) => void;
   onBack: () => void;
+  onPhoto: () => void;
+  onStartCall: (who: string, kind: "chat" | "hangout") => void;
 }) {
   const person = PEOPLE[contactId as keyof typeof PEOPLE];
   const [favorite, setFavorite] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
+  const [calling, setCalling] = useState(false);
   if (!person) return null;
   const bond = state.bonds[contactId] ?? startBond();
+  const tryCall = (kind: "chat" | "hangout") => {
+    if (calledToday(state, contactId)) {
+      setBusy("You already called today.");
+      return;
+    }
+    const script = kind === "chat" ? chatScript(contactId) : hangoutScript(contactId);
+    if (!script || !bondReady(state, contactId, kind === "chat" ? "chat" : "invite")) {
+      setBusy(script?.decline ?? "They can't come over.");
+      return;
+    }
+    onStartCall(contactId, kind);
+  };
   const glass: CSSProperties = {
     background: "rgba(255,255,255,0.14)",
     border: "1px solid rgba(255,255,255,0.18)",
@@ -288,9 +321,14 @@ function ContactDetail({
       >
         ‹
       </button>
-      <div style={{ padding: 5, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.45)", boxShadow: "0 0 0 8px rgba(255,255,255,0.08)" }}>
+      <button
+        type="button"
+        onClick={onPhoto}
+        aria-label={`${person.name} photo`}
+        style={{ padding: 5, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.45)", boxShadow: "0 0 0 8px rgba(255,255,255,0.08)", background: "transparent", cursor: "pointer" }}
+      >
         <Face id={contactId} size={128} />
-      </div>
+      </button>
       <strong style={{ fontSize: 28, letterSpacing: -0.4 }}>{person.name}</strong>
       <div style={{ display: "flex", gap: 18 }}>
         {actions.map((action) => (
@@ -298,7 +336,11 @@ function ContactDetail({
             key={action.id}
             type="button"
             aria-label={action.label}
-            onClick={() => (action.live ? onThread(contactId) : setBusy("They're busy."))}
+            onClick={() => {
+              if (action.id === "message") onThread(contactId);
+              else if (action.id === "call") setCalling(true);
+              else setBusy("They're busy.");
+            }}
             style={{ width: 52, height: 52, borderRadius: 26, border: "none", background: "rgba(255,255,255,0.16)", color: "#fff", cursor: "pointer" }}
           >
             <ActionGlyph id={action.id} />
@@ -306,6 +348,16 @@ function ContactDetail({
         ))}
       </div>
       {busy ? <p style={{ margin: 0, opacity: 0.85 }}>{busy}</p> : null}
+      {calling ? (
+        <div style={{ ...glass, width: "100%", padding: 12, display: "flex", flexDirection: "column", gap: 8 }}>
+          <button type="button" onClick={() => tryCall("chat")} style={{ ...glass, padding: 10, textAlign: "left", font: "inherit", cursor: "pointer" }}>
+            Chat
+          </button>
+          <button type="button" onClick={() => tryCall("hangout")} style={{ ...glass, padding: 10, textAlign: "left", font: "inherit", cursor: "pointer" }}>
+            Invite Over
+          </button>
+        </div>
+      ) : null}
       <div style={{ ...glass, width: "100%", padding: "14px 16px" }}>
         <div style={{ opacity: 0.7, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>Relationship</div>
         <strong style={{ display: "block", marginTop: 6 }}>{bondLabel(contactId, bond, state.flags)}</strong>
@@ -461,23 +513,82 @@ function mutedFrom(dark: boolean): string {
   return dark ? "#D8C3AA" : "#6B5648";
 }
 
+const PORTRAIT_BG: Record<string, string | undefined> = {
+  marlowe: asset("art/backgrounds/bg_interior.webp"),
+  vera: asset("art/backgrounds/bg_gym.webp"),
+  lucia: asset("art/backgrounds/bg_park.webp"),
+  wren: asset("art/backgrounds/bg_library.webp"),
+  saoirse: asset("art/backgrounds/bg_lantern.webp"),
+};
+
 function Face({ id, size = 44 }: { id: string; size?: number }) {
   const art = id === "marlowe" || id === "wren" || id === "saoirse" || id === "vera" || id === "lucia" ? closeArt(id, "neutral") : null;
+  const bg = PORTRAIT_BG[id];
+  const wide = size >= 80 ? size * 1.15 : size * 1.65;
   if (!art) {
     return (
-      <span aria-hidden="true" style={{ width: size, height: size, borderRadius: size / 2, background: "rgba(255,255,255,0.2)", color: "#fff", display: "grid", placeItems: "center", flex: "0 0 auto" }}>
+      <span aria-hidden="true" style={{ width: size, height: size, borderRadius: size / 2, background: "linear-gradient(160deg, #E7D3C0, #6B4226)", color: "#fff", display: "grid", placeItems: "center", flex: "0 0 auto" }}>
         <PersonGlyph />
       </span>
     );
   }
   return (
     <span style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", position: "relative", flex: "0 0 auto", display: "inline-block", background: "#2A1C16" }}>
-      <img
-        src={art}
-        alt=""
-        style={{ position: "absolute", width: size * 2.8, maxWidth: "none", height: "auto", left: "50%", top: size * -0.02, transform: "translateX(-50%)" }}
-      />
+      {bg ? <img src={bg} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+      <img src={art} alt="" style={{ position: "absolute", width: wide, maxWidth: "none", height: "auto", left: "50%", top: 0, transform: "translateX(-50%)" }} />
     </span>
+  );
+}
+
+function PortraitViewer({ id, onClose }: { id: string; onClose: () => void }) {
+  const art = id === "marlowe" || id === "wren" || id === "saoirse" || id === "vera" || id === "lucia" ? closeArt(id, "neutral") : null;
+  const bg = PORTRAIT_BG[id];
+  return (
+    <button type="button" onClick={onClose} aria-label="Close photo" style={{ position: "absolute", inset: 0, zIndex: 5, border: "none", padding: 0, cursor: "pointer", background: "#120C18" }}>
+      {bg ? <img src={bg} alt="" style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "cover" }} /> : null}
+      {art ? <img src={art} alt="" style={{ position: "relative", height: "100%", width: "auto", maxWidth: "100%", objectFit: "contain" }} /> : <PersonGlyph />}
+    </button>
+  );
+}
+
+function InventoryApp({ state, muted }: { state: StoryState; muted: string }) {
+  const groups: { id: "gift" | "consumable" | "other"; label: string }[] = [
+    { id: "gift", label: "Gifts" },
+    { id: "consumable", label: "Consumables" },
+    { id: "other", label: "Other" },
+  ];
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
+      {groups.map((group) => {
+        const rows = state.inventory.filter((row) => itemCategory(row.id) === group.id && row.qty > 0);
+        return (
+          <div key={group.id}>
+            <strong>{group.label}</strong>
+            {rows.length === 0 ? <p style={{ color: muted, margin: "4px 0 0" }}>Nothing here yet.</p> : rows.map((row) => (
+              <p key={row.id} style={{ margin: "4px 0 0" }}>{itemName(row.id)} × {row.qty}</p>
+            ))}
+          </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function AppGlyph({ name }: { name: string }) {
+  if (name === "person") return <PersonGlyph />;
+  if (name === "bag") {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 8h12l-1 12H7L6 8z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M9 8a3 3 0 0 1 6 0" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (name === "rent") return <span style={{ fontSize: 22 }}>$</span>;
+  return (
+    <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+      <path d="M4 6h16v10H7l-3 3V6z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+    </svg>
   );
 }
 

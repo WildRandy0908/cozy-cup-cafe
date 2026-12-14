@@ -120,6 +120,26 @@ export const OUTINGS: OutingEvent[] = [
     { id: "walk", label: "Walk them to the right door.", reply: "They make the bus. Their mom, on the phone, tells you you're a saint. You are mostly just local.", pay: 0 },
     { id: "point", label: "Point and hope.", reply: "They thank you and turn the wrong way anyway. You consider going after them, and don't.", pay: 0 },
   ]},
+  { id: "laundry-quarter", place: "laundromat", text: "Your usual machine is free. Someone left a quarter on the lid, and the TV is showing a weather map with no sound.", choices: [
+    { id: "use", label: "Use the quarter and start a load.", reply: "The machine kicks in. You sit with the weather and the warm room.", pay: 0, item: "Warm towel" },
+    { id: "leave-quarter", label: "Leave the quarter for the next person.", reply: "You wash nothing and feel oddly decent about a coin.", pay: 0 },
+  ]},
+  { id: "laundry-mixup", place: "laundromat", text: "A basket by the folding table has a blue shirt that is not yours, and a note that just says 'if this is yours, it's clean.'", choices: [
+    { id: "fold", label: "Fold it and leave it on the counter.", reply: "Someone will be relieved. You leave before they arrive.", pay: 0 },
+    { id: "ignore", label: "Keep to your own basket.", reply: "The shirt stays where it is. Not your problem, and not your blue.", pay: 0 },
+  ]},
+  { id: "dinner-table", place: "italian", text: "The host points you at a two-top by the kitchen door. The special is tomato, basil, and whatever the pot has been doing since noon.", choices: [
+    { id: "special", label: "Order the special.", reply: "It tastes like someone cared about the pot. You leave the tip that says so.", pay: -16, item: "Casa Viola receipt" },
+    { id: "bread", label: "Just bread and a seat for a while.", reply: "The bread is warm and the room lets you stay. You pay for the chair you used.", pay: -6 },
+  ]},
+  { id: "dinner-window", place: "italian", text: "A couple by the window is celebrating something quiet. The server asks if you want the corner, away from them.", choices: [
+    { id: "corner", label: "Take the corner and let them have the window.", reply: "You eat where you can hear the kitchen and not the toast. It is a good seat.", pay: -12 },
+    { id: "bar", label: "Sit at the counter and watch the pasta water.", reply: "The cook nods once. You pay for a plate and the nod.", pay: -14 },
+  ]},
+  { id: "dome-wait", place: "observatory", text: "The lobby is dim until the show. A brass rail and a stack of star charts are the whole welcome.", choices: [
+    { id: "chart", label: "Take a chart and wait for the dome.", reply: "You learn one constellation you will forget the name of and remember the shape.", item: "Star chart" },
+    { id: "rail", label: "Stand at the rail and watch the hill go dark.", reply: "The town lights come on below you. That is the show, before the show.", pay: 0 },
+  ]},
   { id: "theater-stub", place: "theater", text: "The kid at the counter says the 7:10 is short a person and the seat is paid for by someone who didn't show.", choices: [
     { id: "sit", label: "Take the seat.", reply: "The movie is gentle and a little sad. You keep the stub.", item: "Ticket stub", pay: 0 },
     { id: "pay", label: "Pay for your own and sit somewhere else.", reply: "You like choosing the seat. The stub is still yours.", pay: -8, item: "Ticket stub" },

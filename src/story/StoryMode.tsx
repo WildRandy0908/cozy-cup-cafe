@@ -1,6 +1,8 @@
-import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isImageScene, LOCATIONS, locationById, sceneLayers } from "./data/locations";
 import { asset } from "../game/asset";
+import { chatScript, hangoutScript } from "./data/calls";
+import { itemCategory, itemName, shopItems } from "./data/items";
 import { meetingBeats } from "./data/meetings";
 import { marloweShiftVoice } from "./data/marlowe";
 import { startBond } from "./data/bonds";
@@ -26,11 +28,19 @@ import {
   chooseTalk,
   clockOut,
   eventsNow,
+  beginCall,
+  buyItem,
+  closeShop,
   finishBreak,
+  finishCall,
   finishDate,
   finishEvent,
   finishOuting,
   finishScene,
+  giveGift,
+  grant,
+  leaveMall,
+  openShop,
   freshState,
   goToMap,
   isOpen,
@@ -403,31 +413,16 @@ function PlayScreen({
 }) {
   const [menu, setMenu] = useState(false);
   const [phone, setPhone] = useState(false);
-  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact">("home");
+  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory">("home");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [dawn, setDawn] = useState<string | null>(null);
-  const [hop, setHop] = useState<string | null>(null);
-  const travelKey = `${state.screen}:${state.placeId ?? ""}`;
-  const prevTravel = useRef(travelKey);
   useEffect(() => {
     if (!dawn) return;
     const t = setTimeout(() => setDawn(null), 1700);
     return () => clearTimeout(t);
   }, [dawn]);
-  useEffect(() => {
-    if (!hop) return;
-    const t = setTimeout(() => setHop(null), 1400);
-    return () => clearTimeout(t);
-  }, [hop]);
-  useEffect(() => {
-    if (prevTravel.current === travelKey) return;
-    prevTravel.current = travelKey;
-    const place = locationById(state.placeId);
-    const name = state.screen === "map" ? "The city" : state.screen === "bedroom" ? "Your apartment" : place?.name ?? "The city";
-    setHop(`${name} · ${SLOT_LABEL[state.slot]}`);
-  }, [travelKey, state.placeId, state.screen, state.slot]);
   const onShift = state.screen === "shift";
   const unread = unreadCount(state);
 
@@ -485,6 +480,12 @@ function PlayScreen({
       <MeetingView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
     ) : state.screen === "outing" ? (
       <OutingView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
+    ) : state.screen === "mall" ? (
+      <MallView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
+    ) : state.screen === "shop" ? (
+      <ShopView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
+    ) : state.screen === "call" ? (
+      <CallView dark={dark} state={state} update={update} onMenu={() => setMenu(true)} />
     ) : state.screen === "date" ? (
       <DateView dark={dark} state={state} unread={unread} update={update} onMenu={() => setMenu(true)} />
     ) : (
@@ -498,11 +499,6 @@ function PlayScreen({
         <button type="button" onClick={() => setNote(null)} style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 30, margin: 0, background: "rgba(42,26,16,0.92)", color: "#FFF6EA", borderRadius: 12, padding: "12px 14px", border: "none", font: "inherit", textAlign: "left", cursor: "pointer" }}>
           {note}
         </button>
-      ) : null}
-      {hop && !dawn ? (
-        <div style={{ position: "fixed", inset: 0, zIndex: 55, background: "#000", color: "#F6EBD9", display: "grid", placeItems: "center", animation: "story-dawn 1.4s ease forwards", pointerEvents: "none" }}>
-          <strong style={{ fontSize: 22, textAlign: "center", padding: 24 }}>{hop}</strong>
-        </div>
       ) : null}
       {dawn ? (
         <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#000", color: "#F6EBD9", display: "grid", placeItems: "center", animation: "story-dawn 1.7s ease forwards" }}>
@@ -543,6 +539,10 @@ function PlayScreen({
             setPhoneApp("contact");
           }}
           onChange={(next) => update(() => next)}
+          onStartCall={(who, kind) => {
+            setPhone(false);
+            update((current) => beginCall(current, who, kind));
+          }}
           onClose={() => setPhone(false)}
         />
       ) : null}
@@ -1055,6 +1055,184 @@ function MeetingView({
   );
 }
 
+function MallView({
+  dark,
+  state,
+  unread,
+  update,
+  onPhone,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onPhone: () => void;
+  onMenu: () => void;
+}) {
+  const loc = locationById("mall");
+  const layers = loc ? sceneLayers(loc.scene) : undefined;
+  const spots: { id: string; label: string; x: number; y: number; kind: "shop" | "event" }[] = [
+    { id: "florist", label: "Florist", x: 24, y: 38, kind: "shop" },
+    { id: "plush", label: "Plush", x: 72, y: 34, kind: "shop" },
+    { id: "mall-pretzel", label: "Food court", x: 46, y: 58, kind: "event" },
+    { id: "mall-fountain", label: "Fountain", x: 28, y: 72, kind: "event" },
+    { id: "mall-window", label: "Window", x: 74, y: 70, kind: "event" },
+    { id: "mall-lost", label: "Bus door", x: 14, y: 48, kind: "event" },
+  ];
+  return (
+    <SceneStage
+      dark={dark}
+      sharp
+      image={layers?.image}
+      placeholder={layers?.placeholder}
+      hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
+      overlay={
+        <div style={{ position: "absolute", left: "8%", right: "8%", top: "14%", height: "48%", borderRadius: 18, background: "rgba(244,232,210,0.9)", border: "2px solid #6B4226", pointerEvents: "auto" }}>
+          <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
+            <path d="M10 50 H90 M30 20 V80 M70 20 V80" fill="none" stroke="#C4A574" strokeWidth="3" />
+          </svg>
+          {spots.map((spot) => (
+            <button
+              key={spot.id}
+              type="button"
+              onClick={() =>
+                update((current) =>
+                  spot.kind === "shop"
+                    ? openShop(current, spot.id as "florist" | "plush")
+                    : { ...current, screen: "outing", outing: { id: spot.id } },
+                )
+              }
+              style={{ position: "absolute", left: `${spot.x}%`, top: `${spot.y}%`, transform: "translate(-50%, -50%)", borderRadius: 12, border: "2px solid #6B4226", background: "#FFF9F0", color: "#3A2A22", font: "inherit", fontWeight: 700, padding: "4px 8px", cursor: "pointer" }}
+            >
+              {spot.label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <button type="button" onClick={() => update(leaveMall)} style={scenePrimary(dark)}>
+        Leave the mall
+      </button>
+    </SceneStage>
+  );
+}
+
+function ShopView({
+  dark,
+  state,
+  unread,
+  update,
+  onPhone,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onPhone: () => void;
+  onMenu: () => void;
+}) {
+  const shop = state.shop ?? "florist";
+  const title = shop === "florist" ? "Floral Shop" : "Build-A-Plush";
+  const image = shop === "florist" ? asset("art/backgrounds/bg_florist.webp") : asset("art/backgrounds/bg_buildaplush.webp");
+  const from = shop === "florist" ? "#F6D5DE" : "#E7D7C4";
+  const to = shop === "florist" ? "#8A4E5B" : "#6B4A32";
+  return (
+    <SceneStage
+      dark={dark}
+      image={{ src: image, alt: title }}
+      placeholder={{ name: title, from, to }}
+      hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
+    >
+      <div style={scenePanel(dark)}>
+        <strong>{title}</strong>
+        <p style={{ margin: 0 }}>You have ${state.money}.</p>
+      </div>
+      {shopItems(shop).map((item) => (
+        <button key={item.id} type="button" disabled={state.money < item.price} onClick={() => update((current) => buyItem(current, item.id))} style={sceneChoice(dark)}>
+          {item.name} · ${item.price}
+        </button>
+      ))}
+      <button type="button" onClick={() => update(closeShop)} style={scenePrimary(dark)}>
+        Back to the mall
+      </button>
+    </SceneStage>
+  );
+}
+
+function CallView({
+  dark,
+  state,
+  update,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onMenu: () => void;
+}) {
+  const call = state.call;
+  const [reply, setReply] = useState<string | null>(null);
+  if (!call) return null;
+  const script = call.kind === "chat" ? chatScript(call.who) : hangoutScript(call.who);
+  if (!script) return null;
+  const gifts = call.kind === "hangout" ? state.inventory.filter((row) => itemCategory(row.id) === "gift" && row.qty > 0) : [];
+  const loc = locationById(call.kind === "hangout" ? "home" : call.placeId ?? "home");
+  const layers = loc ? sceneLayers(loc.scene) : undefined;
+  const speaker = call.who === "marlowe" || call.who === "wren" || call.who === "saoirse" || call.who === "vera" || call.who === "lucia" ? call.who : undefined;
+  return (
+    <SceneStage
+      dark={dark}
+      image={layers?.image}
+      placeholder={layers?.placeholder}
+      speaker={speaker ? { who: speaker, expr: "neutral" } : undefined}
+      hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
+    >
+      <LineBox
+        dark={dark}
+        resetKey={`${call.who}:${call.kind}:${reply ?? "ask"}`}
+        steps={reply ? [{ text: reply, name: nameOf(call.who) }] : [{ text: script.narration, narration: true }, { text: script.line, name: nameOf(call.who) }]}
+      >
+        {reply ? (
+          <button type="button" onClick={() => update(finishCall)} style={scenePrimary(dark)}>
+            {call.kind === "hangout" ? "Say goodbye" : "Hang up"}
+          </button>
+        ) : (
+          <>
+            {script.choices.map((choice) => (
+              <button
+                key={choice.id}
+                type="button"
+                onClick={() => {
+                  setReply(choice.reply);
+                  update((current) => grant(current, call.who, choice.delta, choice.flirt));
+                }}
+                style={sceneChoice(dark)}
+              >
+                {withTone(choice.label, choice)}
+              </button>
+            ))}
+            {gifts.map((row) => (
+              <button
+                key={row.id}
+                type="button"
+                onClick={() => {
+                  setReply(`They take the ${itemName(row.id)} and hold it like it matters.`);
+                  update((current) => giveGift(current, call.who, row.id));
+                }}
+                style={sceneChoice(dark)}
+              >
+                Give {itemName(row.id)}
+              </button>
+            ))}
+          </>
+        )}
+      </LineBox>
+    </SceneStage>
+  );
+}
+
 function OutingView({
   dark,
   state,
@@ -1121,7 +1299,7 @@ function DateView({
   if (!date) return null;
   const beats = dateBeats(date.who);
   const beat = beats[date.beat];
-  const name = date.who === "marlowe" ? "Marlowe" : "Saoirse";
+  const name = nameOf(date.who);
   const ending = date.ending ? DATE_ENDINGS[date.who][date.ending] : undefined;
   const night = date.stage === "play" && beat ? DATE_BG[beat.bg] : DATE_BG[date.who === "marlowe" ? "barn" : "shore"];
   const expr = ending?.expr ?? beat?.expr ?? "neutral";
