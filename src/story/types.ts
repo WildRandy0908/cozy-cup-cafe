@@ -14,11 +14,11 @@ export type Player = {
   favoriteDrink: string;
 };
 
-export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "meeting" | "ending";
+export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "meeting" | "outing" | "date" | "ending";
 
 export type ShiftProgress = {
   id: string;
-  stage: "intro" | "event" | "orders" | "summary";
+  stage: "intro" | "event" | "orders" | "break" | "summary";
   index: number;
   correct: number;
   lastRight?: boolean;
@@ -46,6 +46,20 @@ export type Meeting = {
   reply?: string;
   /** After the meeting, start the shift or spend the visit. */
   then: "shift" | "place";
+};
+
+export type OutingProgress = {
+  id: string;
+  choice?: string;
+};
+
+export type DateProgress = {
+  who: "marlowe" | "saoirse";
+  beat: number;
+  half: number;
+  reply?: string;
+  stage: "play" | "goodnight" | "end";
+  ending?: "peck" | "kiss" | "makeout" | "hug" | "goodnight";
 };
 
 /**
@@ -81,10 +95,14 @@ export type StoryState = {
   rentHistory: { month: number; day: number; amount: number }[];
   /** Relationship meters. Missing id means Acquaintance, level 1. */
   bonds: Partial<Record<string, Bond>>;
+  /** Small things picked up around town, for later. */
+  inventory: string[];
   screen: StoryScreen;
   placeId?: string;
   shift?: ShiftProgress;
   meeting?: Meeting;
+  outing?: OutingProgress;
+  date?: DateProgress;
 };
 
 export type LocationHours = {
@@ -164,7 +182,7 @@ export type DatedEvent = {
   text: string;
 };
 
-export type PersonId = "marlowe" | "wren" | "saoirse" | "ellis" | "dana";
+export type PersonId = "marlowe" | "wren" | "saoirse" | "ellis" | "dana" | "mom";
 
 export type PersonDef = {
   id: PersonId;

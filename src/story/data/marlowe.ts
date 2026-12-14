@@ -185,12 +185,130 @@ const TEXTS: Record<string, TextPack> = {
   },
 };
 
-export function marloweShiftVoice(bond: Bond): Voice {
-  return SHIFT[voiceKey(bond)] ?? SHIFT.acquaintance;
+const EXTRA: Record<string, Voice[]> = {
+  acquaintance: [
+    { expr: "happy", line: "The street's still asleep and the butter isn't. I saved you the end piece. You can sit, or you can set up while I talk. I'm going to talk.", goodbye: "You were easy to have on the bar. Text me if the bus is strange." },
+    { expr: "happy", line: "The radio's on the station the whole town uses. I know every word. You take the machine. I'll take the ovens and the humming.", goodbye: "Go home and eat something that isn't sugar. I mean that in a friendly way." },
+  ],
+  friend: [
+    { expr: "happy", line: "I told my sister about the person I work with. She asked if you were nice. I said you laugh at the right time. That's the review.", goodbye: "Today was better because you were in it. Don't make me say it twice. I'll say it twice." },
+    { expr: "happy", line: "The orchard road already smells like apples. If we ever get a day that isn't this, I want to show you the van songs. All of them. Even the bad harmony.", goodbye: "Lock up when you're done being wonderful. I'll see you on the next one." },
+  ],
+  close: [
+    { expr: "happy", line: "I counted the jar last night and didn't panic. I think that's because I knew I'd see you before the doubt got loud. That's a lot to put on a person. I'm putting it on you.", goodbye: "Text me when you're home. I like the proof that the day let you go." },
+    { expr: "happy", line: "My mom called before I left. She asked if I was eating and if I was happy. I said yes and yes. The second one is newer.", goodbye: "I'm glad it was you. That's the whole goodbye. Go be off the clock." },
+  ],
+  best: [
+    { expr: "happy", line: "I don't start until I know you're in the building. I used to think that was a silly thing to need. I don't think it's silly anymore.", goodbye: "Come tell me about the rest of your day later. I want the unedited version." },
+    { expr: "happy", line: "If the line gets rude, look at me. I'll make a face only you can see. That's our whole defense system and I'm proud of it.", goodbye: "We did the day. I'm proud of us. Text me from the bus so I know you sat down." },
+  ],
+  flirty: [
+    { expr: "happy", line: "You walked in and I forgot the timer. That's your fault and I'm not mad. The rolls survived. My dignity didn't.", goodbye: "I'm going to think about you while I sweep. That's the plan. It's a good plan." },
+    { expr: "happy", line: "If you keep looking at me like that I'm going to burn a tray and blame you in the group chat. My brothers would never recover.", goodbye: "Text me something that isn't about coffee. I want the other parts of your day." },
+  ],
+  exclusive: [
+    { expr: "happy", line: "I told the morning that I'm spoken for. The morning didn't clap. I clapped for it. Quietly. In the walk-in.", goodbye: "Go home to your life and then tell me about it. I like being the person who hears it." },
+  ],
+  dating: [
+    { expr: "happy", line: "Soup is in the fridge. I wrote your name too carefully again. The break is going to be me pretending I didn't.", goodbye: "I had a good day because you were the person next to me. Walk safe. Text me the boring parts." },
+  ],
+  lover: [
+    { expr: "happy", line: "I love you in this room specifically. The flour, the radio, the way you talk to regulars. I love you in the other rooms too. This is just where I can see it.", goodbye: "I love you. Clock out before I say it to the espresso machine. It doesn't need to know." },
+  ],
+  soulmate: [
+    { expr: "happy", line: "This is the life I want. Not later. This shift, this town, you on that side of the pass. I'm not making a speech. I'm just telling the truth before the door opens.", goodbye: "I'll be here tomorrow. And after the café. You already know which one I mean." },
+  ],
+};
+
+export function marloweShiftVoice(bond: Bond, salt = 0): Voice {
+  const key = voiceKey(bond);
+  const base = SHIFT[key] ?? SHIFT.acquaintance;
+  const all = [base, ...(EXTRA[key] ?? [])];
+  return all[Math.abs(salt) % all.length];
 }
 
-/** Current tier, plus any older tier the player already opened. */
-export function marloweMail(bond: Bond, worked: boolean, inbox: Record<string, { replyId?: string; read: boolean } | undefined>): MailItem[] {
+const ASIDE: Record<string, { lines: string[]; replies: MailItem["replies"]; reactions: Record<string, string[]> }> = {
+  acquaintance: {
+    lines: ["random question", "what do you listen to when you're not here", "I need a recommendation that isn't the café radio"],
+    replies: [
+      { id: "song", label: "I'll send you one song. No context. You'll get it.", text: "I'll send you one song. No context. You'll get it.", delta: 2 },
+      { id: "quiet", label: "Mostly quiet. The town is loud enough.", text: "Mostly quiet. The town is loud enough.", delta: 1 },
+    ],
+    reactions: { song: ["I'm putting it on while the dough rises"], quiet: ["that's fair", "the river's good for that"] },
+  },
+  friend: {
+    lines: ["my sister asked what you're like", "I said you notice things", "was that a weird review"],
+    replies: [
+      { id: "like", label: "I'll take it. Tell her I notice you too.", text: "I'll take it. Tell her I notice you too.", delta: 1, flirt: true },
+      { id: "nice", label: "That's a good review. I try.", text: "That's a good review. I try.", delta: 2 },
+    ],
+    reactions: { like: ["oh", "I'll tell her a shorter version"], nice: ["you don't have to try that hard", "you're already easy to be around"] },
+  },
+  close: {
+    lines: ["the jar had a good week", "I want to tell you in person", "also I made too many cookies and that's your problem now"],
+    replies: [
+      { id: "person", label: "Tell me in person. I'll bring an appetite.", text: "Tell me in person. I'll bring an appetite.", delta: 2 },
+      { id: "proud", label: "I'm glad the week was good. You earned it.", text: "I'm glad the week was good. You earned it.", delta: 2 },
+    ],
+    reactions: { person: ["tomorrow", "don't let me chicken out of the numbers"], proud: ["I did", "it helps that you say it"] },
+  },
+  best: {
+    lines: ["I had a dream the bakery had your handwriting on the menu", "I'm telling you because you'd want the unedited version", "it was a good dream"],
+    replies: [
+      { id: "menu", label: "Then I'll help you write it. For real, when you want.", text: "Then I'll help you write it. For real, when you want.", delta: 2 },
+      { id: "dream", label: "I like being in your good dreams.", text: "I like being in your good dreams.", delta: 1, flirt: true },
+    ],
+    reactions: { menu: ["okay", "I'm holding you to that"], dream: ["you are", "come by and I'll pretend I'm normal about it"] },
+  },
+  flirty: {
+    lines: ["you looked good this morning and I'm texting it so I don't say it over the pass", "too late I also said it over the pass", "hi"],
+    replies: [
+      { id: "hi", label: "Hi. Say it again tomorrow.", text: "Hi. Say it again tomorrow.", delta: 2 },
+      { id: "walk", label: "Walk me home and say the rest.", text: "Walk me home and say the rest.", delta: 1, flirt: true },
+    ],
+    reactions: { hi: ["gladly"], walk: ["yes", "I'll bring the soup"] },
+  },
+  exclusive: {
+    lines: ["I don't want anybody else", "I wanted that in writing", "this is the writing"],
+    replies: [
+      { id: "same", label: "Same. It's you.", text: "Same. It's you.", delta: 2 },
+      { id: "clear", label: "I like it in writing. Keep doing that.", text: "I like it in writing. Keep doing that.", delta: 1 },
+    ],
+    reactions: { same: ["good", "I can breathe"], clear: ["I will", "you're stuck with the updates"] },
+  },
+  dating: {
+    lines: ["orchard this weekend if the gate's open", "I'll bring cider and too many cookies", "say yes in a full sentence"],
+    replies: [
+      { id: "yes", label: "Yes. I'll meet you at the stand.", text: "Yes. I'll meet you at the stand.", delta: 2, setFlag: "dateYes:marlowe" },
+      { id: "soon", label: "Yes. The first weekend we're both off.", text: "Yes. The first weekend we're both off.", delta: 1, setFlag: "dateYes:marlowe" },
+    ],
+    reactions: { yes: ["I'll be the one waving with my whole arm"], soon: ["I'll check the schedule and steal us a day"] },
+  },
+  lover: {
+    lines: ["I love you", "that's the text", "the rest is just me smiling at the ceiling"],
+    replies: [
+      { id: "love", label: "I love you too.", text: "I love you too.", delta: 2 },
+      { id: "ceiling", label: "Smile at me tomorrow instead. I'll be there.", text: "Smile at me tomorrow instead. I'll be there.", delta: 2 },
+    ],
+    reactions: { love: ["good", "I'm useless now"], ceiling: ["deal"] },
+  },
+  soulmate: {
+    lines: ["the long version", "the work and the quiet and you", "I'm in if you are"],
+    replies: [
+      { id: "in", label: "I'm in. The long version.", text: "I'm in. The long version.", delta: 2 },
+      { id: "home", label: "Come home with me after the next close.", text: "Come home with me after the next close.", delta: 1, flirt: true },
+    ],
+    reactions: { in: ["then that's the plan"], home: ["yes", "I'll bring soup and stay"] },
+  },
+};
+
+/** Current tier, plus any older tier the player already opened, plus one aside for the week. */
+export function marloweMail(
+  bond: Bond,
+  worked: boolean,
+  inbox: Record<string, { replyId?: string; read: boolean } | undefined>,
+  week = 0,
+): MailItem[] {
   const key = voiceKey(bond);
   const out: MailItem[] = [];
   for (const [tier, pack] of Object.entries(TEXTS)) {
@@ -198,6 +316,16 @@ export function marloweMail(bond: Bond, worked: boolean, inbox: Record<string, {
     if (tier !== key && !inbox[id]) continue;
     if (tier === key && !worked && !inbox[id]) continue;
     out.push({ id, who: "marlowe", lines: pack.incoming, replies: pack.replies, reactions: pack.reactions });
+  }
+  const aside = ASIDE[key];
+  if (aside && worked) {
+    out.push({ id: `marlowe-aside-${week}-${key}`, who: "marlowe", lines: aside.lines, replies: aside.replies, reactions: aside.reactions });
+  }
+  for (const id of Object.keys(inbox)) {
+    if (!id.startsWith("marlowe-aside-") || out.some((item) => item.id === id)) continue;
+    const tier = id.split("-").pop() ?? "";
+    const past = ASIDE[tier];
+    if (past) out.push({ id, who: "marlowe", lines: past.lines, replies: past.replies, reactions: past.reactions });
   }
   return out;
 }

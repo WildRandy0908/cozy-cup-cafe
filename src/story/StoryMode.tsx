@@ -1,22 +1,35 @@
 import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isImageScene, LOCATIONS, locationById, sceneLayers } from "./data/locations";
+import { asset } from "../game/asset";
 import { meetingBeats } from "./data/meetings";
 import { marloweShiftVoice } from "./data/marlowe";
 import { startBond } from "./data/bonds";
-import { SHIFT_ORDERS, shiftById } from "./data/shifts";
+import { breakTalkFor } from "./data/breakTalk";
+import { DATE_BG, DATE_ENDINGS, DATE_GOODNIGHT, dateBeats, dateSprite, kissEnding } from "./data/dates";
+import { outingById } from "./data/outings";
+import { BREAK_AFTER, SHIFT_ORDERS, shiftById } from "./data/shifts";
 import { TALKS } from "./data/talks";
 import { workEventById } from "./data/work";
+import { withTone } from "./marks";
 import { PhoneShell } from "./Phone";
 import {
+  advanceDate,
   advanceMeeting,
   alreadyWorked,
   answerOrder,
+  chooseBreak,
+  chooseDate,
+  chooseGoodnight,
   chooseMeeting,
+  chooseOuting,
   chooseShiftEvent,
   chooseTalk,
   clockOut,
   eventsNow,
+  finishBreak,
+  finishDate,
   finishEvent,
+  finishOuting,
   finishScene,
   freshState,
   goToMap,
@@ -27,6 +40,8 @@ import {
   peopleVisible,
   readThread,
   shiftNow,
+  SHIFT_BLOCK,
+  shiftDue,
   shiftPay,
   sleep,
   startShift,
@@ -37,7 +52,7 @@ import { fill } from "./pronouns";
 import { loadStoryFile, writeAutosave, writeSlot, type StorySlotId } from "./save";
 import { loadPersisted, systemPrefersDark } from "../game/persist";
 import { theme } from "../game/theme";
-import { SLOTS, SLOT_LABEL, formatWhen } from "./time";
+import { SLOTS, SLOT_LABEL, dayIndex, formatWhen, nextMoment } from "./time";
 import type { Player, PronounChoice, StoryState, TimeSlot } from "./types";
 
 const DRINKS = ["Honey matcha", "Cinnamon chai", "Chili mocha", "Black coffee"];
@@ -391,6 +406,12 @@ function PlayScreen({
   const [threadId, setThreadId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
+  const [dawn, setDawn] = useState<string | null>(null);
+  useEffect(() => {
+    if (!dawn) return;
+    const t = setTimeout(() => setDawn(null), 1700);
+    return () => clearTimeout(t);
+  }, [dawn]);
   const onShift = state.screen === "shift";
   const unread = unreadCount(state);
 
@@ -417,13 +438,35 @@ function PlayScreen({
     state.screen === "map" ? (
       <CityMap colors={colors} dark={dark} state={state} unread={unread} update={update} onMenu={() => setMenu(true)} onPhone={openPhone} />
     ) : state.screen === "bedroom" ? (
-      <Bedroom dark={dark} state={state} unread={unread} onSleep={() => update(sleep)} onMap={() => update(goToMap)} onPhone={openPhone} onMenu={() => setMenu(true)} />
+      <Bedroom
+        dark={dark}
+        state={state}
+        unread={unread}
+        onSleep={() => {
+          if (shiftDue(state)) {
+            setNote(SHIFT_BLOCK);
+            return;
+          }
+          if (state.slot === "night") {
+            const next = nextMoment(state.month, state.day, state.slot);
+            if (next !== "end") setDawn(formatWhen(next.month, next.day, next.slot));
+          }
+          update(sleep);
+        }}
+        onMap={() => update(goToMap)}
+        onPhone={openPhone}
+        onMenu={() => setMenu(true)}
+      />
     ) : state.screen === "scene" ? (
       <PlaceScene dark={dark} state={state} unread={unread} update={update} onDone={() => update(finishScene)} onPhone={openPhone} onMenu={() => setMenu(true)} />
     ) : state.screen === "shift" ? (
       <ShiftView colors={colors} dark={dark} state={state} update={update} onMenu={() => setMenu(true)} />
     ) : state.screen === "meeting" ? (
       <MeetingView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
+    ) : state.screen === "outing" ? (
+      <OutingView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
+    ) : state.screen === "date" ? (
+      <DateView dark={dark} state={state} unread={unread} update={update} onMenu={() => setMenu(true)} />
     ) : (
       <Ending dark={dark} state={state} onExit={onExit} />
     );
@@ -431,10 +474,19 @@ function PlayScreen({
   return (
     <>
       {view}
-      {note && state.screen === "map" ? (
-        <p role="status" style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 20, margin: 0 }}>
+      {note ? (
+        <p role="status" style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 30, margin: 0, background: "rgba(42,26,16,0.92)", color: "#FFF6EA", borderRadius: 12, padding: "12px 14px" }}>
           {note}
         </p>
+      ) : null}
+      {dawn ? (
+        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#000", color: "#F6EBD9", display: "grid", placeItems: "center", animation: "story-dawn 1.7s ease forwards" }}>
+          <style>{"@keyframes story-dawn { 0% { opacity: 0 } 18% { opacity: 1 } 72% { opacity: 1 } 100% { opacity: 0 } }"}</style>
+          <div style={{ textAlign: "center" }}>
+            <div style={{ letterSpacing: "0.08em", fontSize: 13, opacity: 0.8 }}>A new day</div>
+            <strong style={{ display: "block", marginTop: 8, fontSize: 22 }}>{dawn}</strong>
+          </div>
+        </div>
       ) : null}
       {menu ? (
         <Dialog colors={colors} title="Notebook" onClose={() => setMenu(false)}>
@@ -573,6 +625,7 @@ function CityMap({
   const loc = locationById(selected ?? undefined);
   const open = loc ? isOpen(loc.id, state.month, state.day, state.slot) : false;
   const shift = shiftNow(state);
+  const due = shiftDue(state);
   const shiftReady = !!shift && shift.locationId === "cafe" && loc?.id === "cafe" && open && !alreadyWorked(state, shift.id);
   return (
     <SceneStage
@@ -638,7 +691,8 @@ function CityMap({
           <strong>{loc.name}</strong>
           <p style={{ margin: 0 }}>{loc.hoursNote}</p>
           <p style={{ margin: 0 }}>{open ? "Open right now." : "Closed right now."}</p>
-          {loc.id === "home" ? (
+          {due && loc.id !== "cafe" ? <p style={{ margin: 0 }}>{SHIFT_BLOCK}</p> : null}
+          {loc.id === "home" && !due ? (
             <button type="button" onClick={() => update((s) => openPlace(s, "home"))} style={scenePrimary(dark)}>
               Go home
             </button>
@@ -648,7 +702,7 @@ function CityMap({
               {shift.slot === "earlyMorning" ? "Work the opening shift" : "Work the evening shift"}
             </button>
           ) : null}
-          {loc.id !== "home" ? (
+          {loc.id !== "home" && !due ? (
             <button type="button" disabled={!open} onClick={() => update((s) => openPlace(s, loc.id))} style={sceneChoice(dark)}>
               {open ? `Stop in · uses this ${SLOT_LABEL[state.slot].toLowerCase()}` : "Closed"}
             </button>
@@ -707,7 +761,7 @@ function PlaceScene({
       {talker && !talkPick
         ? TALKS[talker.id]?.map((choice) => (
             <button key={choice.id} type="button" onClick={() => update((current) => chooseTalk(current, talker.id, choice.id))} style={sceneChoice(dark)}>
-              {choice.label}
+              {withTone(choice.label, choice)}
             </button>
           ))
         : null}
@@ -744,7 +798,7 @@ function ShiftView({
   if (progress.stage === "intro") {
     const lines: ScriptLine[] = [{ text: fill(shift.intro, state.player) }];
     if (shift.coworkerId === "marlowe") {
-      const voice = marloweShiftVoice(state.bonds.marlowe ?? startBond());
+      const voice = marloweShiftVoice(state.bonds.marlowe ?? startBond(), dayIndex(state.month, state.day));
       lines.push({
         text: fill(voice.line, state.player),
         who: "marlowe",
@@ -791,20 +845,50 @@ function ShiftView({
         ) : (
           event?.choices.map((choice) => (
             <button key={choice.id} type="button" onClick={() => update((current) => chooseShiftEvent(current, choice.id))} style={sceneChoice(dark)}>
-              {choice.label}
+              {withTone(choice.label, choice)}
             </button>
           ))
         )}
       </SceneStage>
     );
   }
+  if (progress.stage === "break") {
+    const salt = dayIndex(state.month, state.day);
+    const talk = shift.coworkerId === "marlowe" ? breakTalkFor(state.bonds.marlowe ?? startBond(), salt) : null;
+    const pickId = state.flags[`break:${state.month}-${state.day}-${state.slot}`];
+    const picked = talk && typeof pickId === "string" ? talk.choices.find((choice) => choice.id === pickId) : undefined;
+    const room = { src: asset("art/backgrounds/bg_breakroom.webp"), alt: "The café break room, with a table and a window onto the alley" };
+    return (
+      <SceneStage
+        dark={dark}
+        image={room}
+        speaker={talk ? { who: "marlowe", expr: "happy" } : undefined}
+        hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
+      >
+        <div style={scenePanel(dark)}>{talk ? talk.scene : "The break room is quiet. You eat, stretch, and give your hands a minute."}</div>
+        {talk ? <div style={scenePanel(dark)}>{talk.line}</div> : null}
+        {picked ? <div style={scenePanel(dark)}>{picked.reply}</div> : null}
+        {talk && !picked
+          ? talk.choices.map((choice) => (
+              <button key={choice.id} type="button" onClick={() => update((current) => chooseBreak(current, choice.id))} style={sceneChoice(dark)}>
+                {withTone(choice.label, choice)}
+              </button>
+            ))
+          : (
+            <button type="button" onClick={() => update(finishBreak)} style={scenePrimary(dark)}>
+              Back to the bar
+            </button>
+          )}
+      </SceneStage>
+    );
+  }
   if (progress.stage === "summary") {
     const pay = shiftPay(progress.correct) + (progress.eventPay ?? 0);
     const lines: ScriptLine[] = [
-      { text: `You got ${progress.correct} of 3 orders right. Pay for the shift is $${pay}.` },
+      { text: `You got ${progress.correct} of ${SHIFT_ORDERS.length} orders right. Pay for the shift is $${pay}.` },
     ];
     if (shift.coworkerId === "marlowe") {
-      const voice = marloweShiftVoice(state.bonds.marlowe ?? startBond());
+      const voice = marloweShiftVoice(state.bonds.marlowe ?? startBond(), dayIndex(state.month, state.day));
       lines.push({ text: voice.goodbye, who: "marlowe", expr: voice.expr, name: "Marlowe" });
     } else {
       lines.push({ text: "You lock the bar yourself. The kitchen was already dark." });
@@ -830,7 +914,7 @@ function ShiftView({
     <SceneStage dark={dark} image={CAFE_COUNTER} hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}>
       <div style={scenePanel(dark)}>
         <div style={{ letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12, opacity: 0.8 }}>
-          Order {progress.index + 1} of 3
+          Order {progress.index + 1} of {SHIFT_ORDERS.length}
         </div>
         <p style={{ margin: 0 }}>{order.prompt}</p>
       </div>
@@ -840,7 +924,7 @@ function ShiftView({
             {progress.lastRight ? "You slide it over. They nod." : "That's not what they asked for. You remake it, and the line waits."}
           </div>
           <button type="button" onClick={() => update(nextOrder)} style={scenePrimary(dark)}>
-            {progress.index + 1 >= 3 ? "Finish the orders" : "Next order"}
+            {progress.index + 1 >= SHIFT_ORDERS.length ? "Finish the orders" : progress.index + 1 === BREAK_AFTER ? "Take a break" : "Next order"}
           </button>
         </>
       ) : (
@@ -901,10 +985,137 @@ function MeetingView({
       ) : (
         beat.choices.map((choice) => (
           <button key={choice.id} type="button" onClick={() => update((current) => chooseMeeting(current, choice.id))} style={sceneChoice(dark)}>
-            {choice.label}
+            {withTone(choice.label, choice)}
           </button>
         ))
       )}
+    </SceneStage>
+  );
+}
+
+function OutingView({
+  dark,
+  state,
+  unread,
+  update,
+  onPhone,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onPhone: () => void;
+  onMenu: () => void;
+}) {
+  const event = state.outing ? outingById(state.outing.id) : undefined;
+  const loc = locationById(state.placeId);
+  if (!event || !loc) return null;
+  const layers = sceneLayers(loc.scene);
+  const picked = event.choices.find((choice) => choice.id === state.outing?.choice);
+  return (
+    <SceneStage
+      dark={dark}
+      image={layers.image}
+      placeholder={layers.placeholder}
+      speaker={event.speaker ? { who: event.speaker, expr: event.expr ?? "neutral" } : undefined}
+      hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
+    >
+      <div style={scenePanel(dark)}>{event.text}</div>
+      {picked ? <div style={scenePanel(dark)}>{picked.reply}</div> : null}
+      {picked ? (
+        <button type="button" onClick={() => update(finishOuting)} style={scenePrimary(dark)}>
+          {loc.costsTime ? "Head back" : "Done"}
+        </button>
+      ) : (
+        event.choices.map((choice) => (
+          <button key={choice.id} type="button" onClick={() => update((current) => chooseOuting(current, choice.id))} style={sceneChoice(dark)}>
+            {withTone(choice.label, choice)}
+          </button>
+        ))
+      )}
+    </SceneStage>
+  );
+}
+
+function DateView({
+  dark,
+  state,
+  unread,
+  update,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onMenu: () => void;
+}) {
+  const date = state.date;
+  if (!date) return null;
+  const beats = dateBeats(date.who);
+  const beat = beats[date.beat];
+  const name = date.who === "marlowe" ? "Marlowe" : "Saoirse";
+  const ending = date.ending ? DATE_ENDINGS[date.who][date.ending] : undefined;
+  const night = date.stage === "play" && beat ? DATE_BG[beat.bg] : DATE_BG[date.who === "marlowe" ? "barn" : "shore"];
+  const expr = ending?.expr ?? beat?.expr ?? "neutral";
+  return (
+    <SceneStage
+      dark={dark}
+      image={night}
+      figure={{ src: dateSprite(date.who, expr), alt: name }}
+      hud={<StoryHud state={state} unread={unread} onMenu={onMenu} />}
+    >
+      {date.stage === "play" && beat ? (
+        <>
+          <div style={scenePanel(dark)}>{beat.scene}</div>
+          {beat.line ? <div style={scenePanel(dark)}>{beat.line}</div> : null}
+          {date.reply ? <div style={scenePanel(dark)}>{date.reply}</div> : null}
+          {date.reply ? (
+            <button type="button" onClick={() => update(advanceDate)} style={scenePrimary(dark)}>
+              Continue
+            </button>
+          ) : (
+            beat.choices.map((choice, index) => (
+              <button key={choice.label} type="button" onClick={() => update((current) => chooseDate(current, index))} style={sceneChoice(dark)}>
+                {withTone(choice.label, choice)}
+              </button>
+            ))
+          )}
+        </>
+      ) : null}
+      {date.stage === "goodnight" ? (
+        <>
+          <div style={scenePanel(dark)}>{DATE_GOODNIGHT[date.who].scene}</div>
+          <div style={scenePanel(dark)}>{date.half >= 10 ? DATE_GOODNIGHT[date.who].kissLine : DATE_GOODNIGHT[date.who].plainLine}</div>
+          {date.half >= 10 ? (
+            <>
+              <button type="button" onClick={() => update((current) => chooseGoodnight(current, kissEnding(date.half)))} style={sceneChoice(dark)}>
+                ♥ Kiss {name}
+              </button>
+              <button type="button" onClick={() => update((current) => chooseGoodnight(current, "hug"))} style={sceneChoice(dark)}>
+                ☺ Not yet. Hold on a little longer.
+              </button>
+            </>
+          ) : (
+            <button type="button" onClick={() => update((current) => chooseGoodnight(current, "goodnight"))} style={scenePrimary(dark)}>
+              Say goodnight
+            </button>
+          )}
+        </>
+      ) : null}
+      {date.stage === "end" && ending ? (
+        <>
+          <div style={scenePanel(dark)}>
+            <strong>{ending.title}</strong>
+            <p style={{ margin: 0 }}>{ending.text}</p>
+          </div>
+          <div style={scenePanel(dark)}>{ending.line}</div>
+          <button type="button" onClick={() => update(finishDate)} style={scenePrimary(dark)}>
+            Head home
+          </button>
+        </>
+      ) : null}
     </SceneStage>
   );
 }
