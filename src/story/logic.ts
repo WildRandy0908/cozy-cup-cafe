@@ -11,6 +11,7 @@ import { SMALL_TALK, topicsFor } from "./data/topics";
 import { chatScript, hangoutScript } from "./data/calls";
 import { GIFT_LIKES, addStack, itemById, itemCategory, takeStack } from "./data/items";
 import { giftThanks } from "./data/thanks";
+import { PHOTO_TEXTS, photoTextById } from "./data/photoTexts";
 import { asset } from "../game/asset";
 import { CITY_DAY, CITY_EVENING, CITY_NIGHT, closeArt } from "../game/scene";
 import { outingById, outingsFor } from "./data/outings";
@@ -811,7 +812,68 @@ export function syncChat(state: StoryState): StoryState {
     }
     if (rows.length) chat[mail.who] = rows;
   }
-  return changed ? { ...state, chat, outbox } : state;
+  return queuePhotoTexts(changed ? { ...state, chat, outbox } : state);
+}
+
+/** Queue a one-time picture text once romance has reached Exclusive. Safe to call again. */
+export function queuePhotoTexts(state: StoryState): StoryState {
+  let outbox = state.outbox ?? [];
+  const flags = { ...state.flags };
+  let changed = false;
+  for (const photo of PHOTO_TEXTS) {
+    const bond = state.bonds[photo.who];
+    if (!state.met.includes(photo.who) || !bond || bond.track !== "romance" || bond.status < photo.minStatus) continue;
+    const imageId = `${photo.id}:image`;
+    const already =
+      flags[`photoText:${photo.id}`] === true ||
+      (state.chat[photo.who] ?? []).some((line) => line.id === imageId) ||
+      outbox.some((item) => item.id === imageId);
+    if (already) {
+      if (flags[`photoText:${photo.id}`] !== true) {
+        flags[`photoText:${photo.id}`] = true;
+        changed = true;
+      }
+      continue;
+    }
+    outbox = [
+      ...outbox,
+      { id: `${photo.id}:text`, who: photo.who, text: photo.text, month: state.month, day: state.day, slot: state.slot },
+      { id: imageId, who: photo.who, text: "", month: state.month, day: state.day, slot: state.slot, image: photo.image },
+    ];
+    flags[`photoText:${photo.id}`] = true;
+    changed = true;
+  }
+  if (!changed) return state;
+  return { ...state, outbox, flags };
+}
+
+export function pendingPhotoReplies(state: StoryState, who: string) {
+  return PHOTO_TEXTS.filter(
+    (photo) =>
+      photo.who === who &&
+      state.flags[`photoReply:${photo.id}`] == null &&
+      (state.chat[who] ?? []).some((line) => line.id === `${photo.id}:image`),
+  );
+}
+
+export function replyPhotoText(state: StoryState, photoId: string, choiceId: string): StoryState {
+  const photo = photoTextById(photoId);
+  const choice = photo?.replies.find((item) => item.id === choiceId);
+  if (!photo || !choice || state.flags[`photoReply:${photo.id}`]) return state;
+  if (!(state.chat[photo.who] ?? []).some((line) => line.id === `${photo.id}:image`)) return state;
+  const granted = choice.delta ? grant(state, photo.who, choice.delta) : state;
+  const rows = [...(granted.chat[photo.who] ?? [])];
+  rows.push(stamped(granted, `${photo.id}:you:${choice.id}`, "you", choice.label));
+  let outbox = granted.outbox ?? [];
+  choice.follow.forEach((text, index) => {
+    outbox = [...outbox, { id: `${photo.id}:follow:${choice.id}:${index}`, who: photo.who, text, month: granted.month, day: granted.day, slot: granted.slot }];
+  });
+  return {
+    ...granted,
+    chat: { ...granted.chat, [photo.who]: rows },
+    outbox,
+    flags: { ...granted.flags, [`photoReply:${photo.id}`]: choice.id },
+  };
 }
 
 export function textedToday(state: StoryState, who: string): boolean {
