@@ -97,7 +97,7 @@ Apps, in `PhoneApp` and the `apps` array: Messages, Contacts, Rent, Inventory (t
 
 Settings (`phoneLook`) stores wallpaper (the original home gradient, plus harbor, dusk, linen), sent-bubble color, accent, and text size.
 
-Photos stores `{ id, src, alt, sprite?, month, day, slot }`. `src` is an asset URL or path, never image bytes. Take Photo uses the current screen's background and, if someone with a sprite is there, `closeArt`. An image on a `ChatLine` (`image`) has Save to Photos and a long-press save. Nothing sends a picture yet.
+Photos stores `{ id, src, alt, sprite?, month, day, slot }`. `src` is an asset URL or path, never image bytes. Take Photo uses the current screen's background and, if someone with a sprite is there, `closeArt`. An image on a `ChatLine` (`image`) shows inline in the thread. Tap it for a full-screen view with Save to Photos. Long-press and the small Save button on the bubble call the same `saveMessagePhoto`.
 
 Threads: each line can store `month`, `day`, and `slot`. The thread shows `Oct 24 at 6:30 PM` when the day changes, and only the time when the slot changes on the same day. The plus button opens reply choices (mail replies, unused topics, or one repeating small-talk line when the list is empty). One player-started text per contact per day.
 
@@ -114,6 +114,8 @@ Apartment room: the `rooms` array in `HomeMap`. Bedroom sets `screen: "bedroom"`
 Character or contact: extend `PersonId`, add `PEOPLE` (and `DROP_INS` if they appear in the world), and a bond. Romanceable ids also go in `ROMANCEABLE`. Sprites go in `CLOSE` inside `scene.tsx`. Mom, Dana, and Ellis have no sprite. The list shows an initial in a gray circle. New people start absent from `met` until a meeting adds them. Marlowe, Ellis, Dana, and Mom start met.
 
 Texts: `TextTopic` rows in `src/story/data/topics.ts`. Scripted incoming mail is `src/story/data/threads.ts`, plus generators in `mail.ts`, `marlowe.ts`, and `mom.ts`. `syncChat` copies mail into `chat`. Calls and invite-over lines are `src/story/data/calls.ts`.
+
+Image texts: add a `PhotoText` in `src/story/data/photoTexts.ts`. Put the WebP in `public/art/photos/` and keep the photo's own aspect ratio (these are not 1280x720 backgrounds). `image` must be an `asset()` URL. `minStatus` is the romance status index (Exclusive is 1). `queuePhotoTexts` runs at the end of `syncChat` and again when the phone opens, so an old save that is already past the trigger sends the next time the phone is opened, once. The text line and the picture line go through `outbox`, so the thread shows typing dots, then the message, then the image. Replies are `replyPhotoText`. Each choice has a `delta` and a `follow` array. The sent flag is `photoText:<id>`. The answer flag is `photoReply:<id>`. Marlowe's towel selfie and Lucia's blue-wrap selfie both send once at Exclusive.
 
 Events: place events are outings. Shift flavor is `src/story/data/work.ts` and break talk is `breakTalk.ts`. In-person chat lines are `talks.ts`. Dated one-offs are `src/story/data/events.ts`. News headlines are `src/story/data/news.ts`, matched by month and day.
 
@@ -146,7 +148,7 @@ No puns. No emoji and no smileys in character text, including thanks and topics.
 ## Known issues and TODOs
 
 - Observatory art is missing. Keep the gradient until a real `bg_observatory.webp` exists.
-- A Marlowe selfie is planned for after the orchard date. The file is already at `public/art/marlowe/selfie.webp` (384x512, not a background plate). It should arrive as a text with `ChatLine.image` set to that asset, then be saveable to Photos. Do not inline the pixels in the save. Wren and Saoirse also have `selfie.webp` files and are not wired.
+- `public/art/marlowe/selfie.webp`, `public/art/wren/selfie.webp`, and `public/art/saoirse/selfie.webp` are older portrait files and are not wired as texts. The live picture texts are `public/art/photos/marlowe_selfie_towel.webp` and `public/art/photos/lucia_selfie_office.webp`.
 - Vera and Lucia do not have expression variants. One close sprite is used for all of them.
 - Thank-you and newly unlocked texts wait in `outbox` until the player opens Messages or that thread. They do not appear while the phone is closed.
 - The contact circle still crops portraits fairly tight (`Face` in `Phone.tsx`).

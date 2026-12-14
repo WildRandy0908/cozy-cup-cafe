@@ -55,6 +55,7 @@ import {
   shiftNow,
   SHIFT_BLOCK,
   shiftDue,
+  queuePhotoTexts,
   syncChat,
   shiftPay,
   skipPlan,
@@ -441,6 +442,7 @@ function PlayScreen({
     if (onShift) return;
     setPhone(true);
     setPhoneApp("home");
+    update(queuePhotoTexts);
   };
 
   const openThread = (id: string) => {

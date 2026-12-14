@@ -5,7 +5,7 @@ import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
-import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, readPerson, rentStatus, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, textedToday, toggleFavorite, unreadCount, weekNumber } from "./logic";
+import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, textedToday, toggleFavorite, unreadCount, weekNumber } from "./logic";
 import { chatScript, hangoutScript } from "./data/calls";
 import { itemCategory, itemName } from "./data/items";
 import { locationById } from "./data/locations";
@@ -499,7 +499,7 @@ function Messages({
         const lines = state.chat[id] ?? [];
         const typing = state.outbox.some((item) => item.who === id);
         const last = lines.at(-1);
-        const preview = typing ? "typing..." : last ? fill(last.text, state.player) : "No messages yet";
+        const preview = typing ? "typing..." : last?.image && !last.text ? "Photo" : last?.text ? fill(last.text, state.player) : "No messages yet";
         const seen = state.chatSeen[id];
         const unread = typing || mail.some((item) => item.who === id && !state.inbox[item.id]?.read) || (typeof seen === "number" && seen < lines.length);
         return (
@@ -556,6 +556,7 @@ function ThreadView({
   const [typing, setTyping] = useState(false);
   const [picker, setPicker] = useState(false);
   const [held, setHeld] = useState<string | null>(null);
+  const [viewing, setViewing] = useState<string | null>(null);
   const scroller = useRef<HTMLDivElement>(null);
   const size = look.text === "small" ? 15 : look.text === "large" ? 20 : 17;
   useEffect(() => {
@@ -563,6 +564,7 @@ function ThreadView({
     setShown(Math.min(startAt, lines.length));
     setTyping(false);
     setPicker(false);
+    setViewing(null);
   }, [threadId]);
   useEffect(() => {
     if (shown >= lines.length) {
@@ -593,8 +595,10 @@ function ThreadView({
     onChange({ ...readPerson(state, threadId), chatSeen: { ...state.chatSeen, [threadId]: lines.length } });
   }, [shown, typing, lines.length, threadId]);
   if (!person) return null;
+  const viewingLine = lines.find((line) => line.id === viewing && line.image);
   const open = [...mail].reverse().find((item) => item.who === threadId && item.replies?.length && !state.inbox[item.id]?.replyId);
   const replies = open?.replies?.filter((item) => !state.flags[`usedChoice:${open.id}:${item.id}`]) ?? [];
+  const photoReplies = pendingPhotoReplies(state, threadId);
   const topics = textedToday(state, threadId) ? [] : topicsFor(threadId as keyof typeof PEOPLE, state.bonds[threadId] ?? startBond(), state.flags);
   const visible = lines.slice(0, shown);
   const send = (next: StoryState) => {
@@ -642,7 +646,11 @@ function ThreadView({
                   color: "#fff",
                 }}
               >
-                {line.image ? <img src={line.image} alt="" style={{ display: "block", width: 180, maxWidth: "100%", borderRadius: 12, marginBottom: line.text ? 6 : 0 }} /> : null}
+                {line.image ? (
+                  <button type="button" aria-label="Open photo" onClick={() => setViewing(line.id)} style={{ display: "block", padding: 0, border: "none", background: "none", cursor: "pointer" }}>
+                    <img src={line.image} alt="" style={{ display: "block", width: 180, maxWidth: "100%", borderRadius: 12, marginBottom: line.text ? 6 : 0 }} />
+                  </button>
+                ) : null}
                 {line.text ? fill(line.text, state.player) : null}
                 {line.image ? (
                   <button type="button" onClick={() => { onChange(saveMessagePhoto(state, threadId, line.id)); setHeld(line.id); }} style={{ display: "block", marginTop: 6, background: "none", border: "none", color: "#D0D0D0", font: "inherit", fontSize: 12, padding: 0, cursor: "pointer" }}>
@@ -661,6 +669,13 @@ function ThreadView({
       </div>
       {picker ? (
         <div style={{ flex: "0 0 auto", maxHeight: 180, overflowY: "auto", padding: "0 10px 8px", display: "flex", flexDirection: "column", gap: 6 }}>
+          {photoReplies.map((photo) =>
+            photo.replies.map((item) => (
+              <button key={`${photo.id}:${item.id}`} type="button" onClick={() => send(replyPhotoText(state, photo.id, item.id))} style={sceneChoice(false)}>
+                {item.label}
+              </button>
+            )),
+          )}
           {replies.map((item) => (
             <button key={item.id} type="button" onClick={() => send(replyToThread(readPerson(state, threadId), open!.id, item.id))} style={sceneChoice(false)}>
               {withTone(item.label, item)}
@@ -689,6 +704,24 @@ function ThreadView({
           Text message
         </button>
       </div>
+      {viewingLine ? (
+        <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#000", display: "flex", flexDirection: "column", padding: 16 }}>
+          <button type="button" onClick={() => setViewing(null)} style={{ alignSelf: "flex-end", background: "none", border: "none", color: "#fff", font: "inherit", cursor: "pointer", minHeight: 44 }}>
+            Close
+          </button>
+          <img src={viewingLine.image} alt={viewingLine.text || "Photo"} style={{ flex: "1 1 auto", minHeight: 0, width: "100%", objectFit: "contain" }} />
+          <button
+            type="button"
+            onClick={() => {
+              onChange(saveMessagePhoto(state, threadId, viewingLine.id));
+              setHeld(viewingLine.id);
+            }}
+            style={{ ...sceneChoice(false), marginTop: 12 }}
+          >
+            {held === viewingLine.id || state.photos.some((photo) => photo.id === `msg:${viewingLine.id}`) ? "Saved to Photos" : "Save to Photos"}
+          </button>
+        </div>
+      ) : null}
     </div>
   );
 }
