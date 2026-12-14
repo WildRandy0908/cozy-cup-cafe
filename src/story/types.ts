@@ -1,5 +1,7 @@
 /** Story mode types. Chapter saves stay in `cozy-cup-cafe.v1` and are not used here. */
 
+import type { ItemStack } from "./data/items";
+
 export type TimeSlot = "earlyMorning" | "morning" | "noon" | "afternoon" | "evening" | "night";
 
 export type Weekday = "mon" | "tue" | "wed" | "thu" | "fri" | "sat" | "sun";
@@ -14,7 +16,7 @@ export type Player = {
   favoriteDrink: string;
 };
 
-export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "meeting" | "outing" | "date" | "ending";
+export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "meeting" | "outing" | "date" | "mall" | "shop" | "call" | "ending";
 
 export type ShiftProgress = {
   id: string;
@@ -54,7 +56,7 @@ export type OutingProgress = {
 };
 
 export type DateProgress = {
-  who: "marlowe" | "saoirse";
+  who: "marlowe" | "saoirse" | "wren";
   beat: number;
   half: number;
   reply?: string;
@@ -95,8 +97,10 @@ export type StoryState = {
   rentHistory: { month: number; day: number; amount: number }[];
   /** Relationship meters. Missing id means Acquaintance, level 1. */
   bonds: Partial<Record<string, Bond>>;
-  /** Small things picked up around town, for later. */
-  inventory: string[];
+  /** Stacks of items from shops and around town. */
+  inventory: ItemStack[];
+  shop?: "florist" | "plush";
+  call?: { who: string; kind: "chat" | "hangout"; from: StoryScreen; placeId?: string };
   /** One continuous text thread per person. */
   chat: Record<string, ChatLine[]>;
   screen: StoryScreen;

@@ -245,3 +245,111 @@ export const SAOIRSE_DATE_BEATS: DateBeat[] = [
         ],
       },
 ];
+
+export const WREN_DATE_BEATS: DateBeat[] = [
+      {
+        bg: "lobby",
+        expr: "neutral",
+        scene:
+          "The planetarium lobby smells like old wood and floor polish. Under the big brass orrery, Wren is already waiting, two paper tickets held in both rust-feathered hands. She's traded the lace dress for a charcoal cable-knit cardigan, a burgundy velvet skirt and a few layers of silver necklaces, and she keeps touching them like she's checking they're still there.",
+        line: "You came. I mean, obviously you came, you said you would. I got here forty minutes early. I almost talked myself out of it twice on the bus.",
+        choices: [
+          { label: "I'm glad you didn't. You look really lovely tonight.", delta: 2, reply: "Wren looks down at her cardigan, then back up at you, pink spreading under her feathers. ...Thank you. I changed three times. Pip voted on the last one." },
+          { label: "Forty minutes? You must really like this place.", delta: 1, reply: "I do. And being early is easier than walking in when everyone's already looking." },
+          { label: "Talked yourself out of it? Should I be worried?", delta: -1, reply: "It's not about you. Wren's grip tightens on the tickets. It's just how my head works." },
+        ],
+      },
+      {
+        bg: "lobby",
+        scene: "She leads you to the orrery. The little brass planets tick slowly around a polished sun, and she recites the plaque without looking at it.",
+        line: "A clockmaker built this in 1886. He never looked through a real telescope. He worked out every orbit from library books, and it's off by a few degrees. I like it more because of that.",
+        choices: [
+          { label: "He built the whole sky out of library books. He sounds like someone you'd get along with.", delta: 2, reply: "Wren lets out a small, surprised laugh. I would have written him letters. Long ones. About orbital periods." },
+          { label: "You know a lot about this place.", delta: 1, reply: "I've read every plaque in here. Some of them twice. ...Most of them twice." },
+          { label: "Off by a few degrees? So it's wrong.", delta: -1, reply: "Hm. Wren tilts her head. I suppose that's one way to look at it." },
+        ],
+      },
+      {
+        bg: "lobby",
+        scene: "Along the far wall hang framed star charts, yellowed at the edges. Wren stops in front of one with a faded handwritten card pinned beside it.",
+        line: "Remember the letter from the archives? The one where someone wrote every week for two years? I found more of them. The writer was an astronomer's assistant. They signed off every letter with the date and which stars were out that night.",
+        choices: [
+          { label: "So even without an answer, they kept telling someone what the sky looked like. That's beautiful.", delta: 2, reply: "Wren nods slowly. That's exactly what I thought. I didn't think anyone else would see it that way." },
+          { label: "Did you find out if they ever got an answer?", delta: 1, reply: "Not yet. I'm still looking. Some of those boxes haven't been opened in eighty years." },
+          { label: "You think about work a lot, huh?", delta: -1, reply: "Oh. Sorry. Wren steps back from the chart. I'll stop." },
+        ],
+      },
+      {
+        bg: "lobby",
+        scene: "On the way to the theater doors you pass the little gift shop. Wren slows down in front of a spinning rack of enamel pins.",
+        line: "I promised Pip I'd bring him a pin. He has thirty-one on his backpack, and he can tell you where every single one came from. He made me swear I'd pick a good one.",
+        choices: [
+          { label: "Let me help. He'll want one with a story behind it, so let's find the strangest one here.", delta: 2, reply: "Wren brightens and holds up a tiny Saturn wearing sunglasses. This one. He'll ask who picked it, and I'll tell him it was you." },
+          { label: "That's sweet. Grab whichever one you like.", delta: 1, reply: "Wren considers the rack for a long time and picks a plain silver star. He'll like it. Probably." },
+          { label: "Thirty-one pins? That's a lot of pins.", delta: -1, reply: "It's his thing. Wren puts the pin back. Not everyone has to get it." },
+        ],
+      },
+      {
+        bg: "dome",
+        expr: "neutral",
+        scene: "The theater is dim and round, and the seats lean so far back you're almost lying down. The lights fade, the dome fills with stars, and Wren goes very still beside you.",
+        line: "When I was little, my dad used to bring me here. He always found Cassiopeia first. The W, there. He said if I ever got lost, I could find it and work out which way was north. ...I haven't been back since.",
+        choices: [
+          { label: "Thank you for bringing me here. I'll always look for the W now too.", delta: 2, reply: "Wren is quiet for a moment. Then, very softly: I'd like that. Someone else knowing it's there." },
+          { label: "That's a really nice memory.", delta: 1, reply: "It is. Wren keeps her eyes on the dome. It's one of my favorites." },
+          { label: "Couldn't you just use your phone to find north?", delta: -1, reply: "...Yes. Wren's voice goes flat. You could." },
+        ],
+      },
+      {
+        bg: "dome",
+        scene: "The show swings past Saturn's rings and out toward a glowing purple nebula. On the shared armrest, Wren's hand rests very close to yours. She has definitely noticed.",
+        line: "This is the part where the music gets very dramatic. Fair warning.",
+        choices: [
+          { label: "Turn your hand over, palm up, and let her decide.", delta: 2, reply: "After a second, Wren slips her rust-feathered hand into yours. She doesn't look over, but she squeezes, just once." },
+          { label: "Lean over and whisper, \u201CThanks for the warning.\u201D", delta: 1, reply: "Wren smiles in the dark. You're welcome. I'm very considerate." },
+          { label: "Check your phone while the music swells.", delta: -1, reply: "The screen lights up your face. Wren glances at it, then quietly pulls her hand back into her lap." },
+        ],
+      },
+      {
+        bg: "dome",
+        expr: "happy",
+        scene: "The lights come up slowly. People shuffle out around you, but Wren stays in her seat a moment longer, blinking up at the empty dome.",
+        line: "Sorry. I'm being quiet again. It's a good quiet, though. I'm just keeping it for a second.",
+        choices: [
+          { label: "Take your time. I like your quiet. I'm not going anywhere.", delta: 2, reply: "Wren looks over, and her whole face softens. You remembered. Quiet, not mysterious." },
+          { label: "Want to go up to the observation deck?", delta: 1, reply: "Yes. Okay. Wren stands and smooths her skirt. The deck is the best part." },
+          { label: "You're doing the mysterious thing again.", delta: -1, reply: "Wren's feathers flatten a little. I told you. I don't love that word." },
+        ],
+      },
+      {
+        bg: "deck",
+        expr: "neutral",
+        scene: "Up on the rooftop deck, the night air is cold and clear. String lights glow along the stone railing, and an old brass telescope points at a thin crescent moon.",
+        line: "Okay, a hypothetical. You get a reading nook like mine, except it's under the actual sky. What do you put in it?",
+        choices: [
+          { label: "A big blanket, a lamp, a stack of your recommendations, and room for two.", delta: 2, reply: "Wren stares at you, then looks away, smiling hard at the moon. ...That's the right answer. I didn't know there was a right answer until just now." },
+          { label: "A good chair and a lamp. Keep it simple.", delta: 1, reply: "Practical. I respect that. I'd add a skylight to mine, if I could. I've thought about it a lot." },
+          { label: "Honestly? I don't really read.", delta: -1, reply: "Oh. Wren nods slowly. That's okay. I talk about books enough for two people." },
+        ],
+      },
+      {
+        bg: "deck",
+        scene: "Wren's phone buzzes. She reads the screen and lets out a long-suffering sigh that doesn't quite hide her smile.",
+        line: "It's Pip. He wants to know if you're \u201Cthe weather app person.\u201D He's expecting a full report. What should I tell him?",
+        choices: [
+          { label: "Tell him the forecast is clear skies, and that I'd like to meet him soon.", delta: 2, reply: "Wren types it out word for word and shows you. Three seconds later, a whole row of exclamation points. He's going to be impossible now." },
+          { label: "Tell him it's going well.", delta: 1, reply: "Wren types it, considers it, and adds a star. There. That's more accurate." },
+          { label: "Tell him to mind his own business.", delta: -1, reply: "Wren frowns at the screen. He's twelve. He's allowed to care about me." },
+        ],
+      },
+      {
+        bg: "deck",
+        scene: "A cold wind sweeps across the deck. Wren pulls her cardigan sleeves down over her hands and shivers, trying very hard not to make it a thing.",
+        line: "I'm fine. This is fine. I picked a cardigan for how it looks, and I'm living with that decision. At least it's not raining this time.",
+        choices: [
+          { label: "Put your jacket around her shoulders and stand a little closer to block the wind.", delta: 2, reply: "Wren hesitates, then lets you settle it over her shoulders. She leans into you, just slightly. ...It's warm. Thank you." },
+          { label: "Want to head inside for a bit?", delta: 1, reply: "In a minute. Wren tucks her hands deeper into her sleeves. I want to look at the moon a little longer." },
+          { label: "You should have brought a coat.", delta: -1, reply: "Yes. Thank you. Wren hugs her elbows. Very helpful." },
+        ],
+      },
+];

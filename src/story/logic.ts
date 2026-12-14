@@ -8,6 +8,8 @@ import { marloweMail, marloweShiftVoice } from "./data/marlowe";
 import { meetingBeats } from "./data/meetings";
 import { momMail } from "./data/mom";
 import { topicsFor } from "./data/topics";
+import { chatScript, hangoutScript } from "./data/calls";
+import { addStack, itemById, itemCategory, takeStack } from "./data/items";
 import { outingById, outingsFor } from "./data/outings";
 import { DROP_INS } from "./data/people";
 import { RENT } from "./data/rent";
@@ -17,7 +19,7 @@ import { THREADS } from "./data/threads";
 import { WORK_EVENTS, workEventById } from "./data/work";
 import { fill } from "./pronouns";
 import { dayIndex, nextMoment, weekdayOf } from "./time";
-import type { DatedEvent, DropIn, PersonId, Player, ShiftDef, StoryState, TimeSlot } from "./types";
+import type { DatedEvent, DropIn, PersonId, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
 import type { ThreadDef } from "./data/threads";
 
 export function freshState(player: Player): StoryState {
@@ -163,7 +165,67 @@ function dating(state: StoryState, who: string): boolean {
 export function dateReady(state: StoryState, place: string): DateWho | null {
   if (place === "orchard" && dating(state, "marlowe") && state.flags["dated:marlowe"] !== true) return "marlowe";
   if (place === "shore" && dating(state, "saoirse") && state.flags["dated:saoirse"] !== true) return "saoirse";
+  if (place === "observatory" && dating(state, "wren") && state.flags["dated:wren"] !== true) return "wren";
   return null;
+}
+
+export function bondReady(state: StoryState, who: string, need: "chat" | "invite"): boolean {
+  const bond = state.bonds[who] ?? startBond();
+  if (need === "invite" && !(ROMANCEABLE as string[]).includes(who)) return false;
+  if (bond.track === "romance") return need === "chat" || bond.status >= 2;
+  return need === "chat" ? bond.status >= 1 : bond.status >= 2;
+}
+
+export function calledToday(state: StoryState, who: string): boolean {
+  return state.flags[`called:${who}:${state.month}-${state.day}`] === true;
+}
+
+export function beginCall(state: StoryState, who: string, kind: "chat" | "hangout"): StoryState {
+  if (!state.met.includes(who) || calledToday(state, who)) return state;
+  if (kind === "chat" && !chatScript(who)) return state;
+  if (kind === "hangout" && !hangoutScript(who)) return state;
+  if (!bondReady(state, who, kind === "chat" ? "chat" : "invite")) return state;
+  return {
+    ...state,
+    screen: "call",
+    call: { who, kind, from: state.screen, placeId: state.placeId },
+    shift: undefined,
+  };
+}
+
+export function finishCall(state: StoryState): StoryState {
+  const call = state.call;
+  if (!call) return state;
+  const flags = { ...state.flags, [`called:${call.who}:${state.month}-${state.day}`]: true };
+  const cleared = { ...state, flags, call: undefined };
+  if (call.kind === "hangout") return step({ ...cleared, placeId: "home" }, "bedroom");
+  const screen: StoryScreen = call.from === "call" || call.from === "shop" || call.from === "mall" ? "map" : call.from;
+  return { ...cleared, screen, placeId: call.placeId };
+}
+
+export function buyItem(state: StoryState, id: string): StoryState {
+  const item = itemById(id);
+  if (!item || state.money < item.price) return state;
+  return { ...state, money: state.money - item.price, inventory: addStack(state.inventory, id) };
+}
+
+export function giveGift(state: StoryState, who: string, id: string): StoryState {
+  if (itemCategory(id) !== "gift") return state;
+  if (!state.inventory.some((row) => row.id === id && row.qty > 0)) return state;
+  return grant({ ...state, inventory: takeStack(state.inventory, id) }, who, 2);
+}
+
+export function openShop(state: StoryState, shop: "florist" | "plush"): StoryState {
+  if (state.screen !== "mall") return state;
+  return { ...state, screen: "shop", shop };
+}
+
+export function closeShop(state: StoryState): StoryState {
+  return { ...state, screen: "mall", shop: undefined };
+}
+
+export function leaveMall(state: StoryState): StoryState {
+  return step({ ...state, shop: undefined, outing: undefined }, "map");
 }
 
 function rollOuting(state: StoryState, place: string) {
@@ -186,6 +248,9 @@ export function openPlace(state: StoryState, id: string): StoryState {
   if (!loc || !isOpen(id, state.month, state.day, state.slot)) return state;
   if (loc.id === "home") return { ...state, screen: "bedroom", placeId: "home", shift: undefined, meeting: undefined, outing: undefined };
   const unlocked = state.unlocked.includes(id) ? state.unlocked : [...state.unlocked, id];
+  if (id === "mall") {
+    return { ...state, unlocked, screen: "mall", placeId: "mall", shift: undefined, meeting: undefined, outing: undefined, shop: undefined };
+  }
   const visitor = unmetVisitor(state, id);
   if (visitor) {
     return {
@@ -218,7 +283,7 @@ export function chooseOuting(state: StoryState, choiceId: string): StoryState {
   if (choice.delta) next = grant(next, choice.who ?? event.speaker ?? "marlowe", choice.delta, choice.flirt);
   let money = next.money + (choice.pay ?? 0);
   if (money < 0) money = 0;
-  const inventory = choice.item && !next.inventory.includes(choice.item) ? [...next.inventory, choice.item] : next.inventory;
+  const inventory = choice.item ? addStack(next.inventory, choice.item) : next.inventory;
   return { ...next, money, inventory, outing: { ...outing, choice: choice.id } };
 }
 
@@ -226,6 +291,7 @@ export function finishOuting(state: StoryState): StoryState {
   if (!state.outing?.choice) return state;
   const loc = locationById(state.placeId);
   const cleared = { ...state, outing: undefined };
+  if (state.placeId === "mall") return { ...cleared, screen: "mall" };
   if (loc && !loc.costsTime) return { ...cleared, screen: loc.id === "home" ? "bedroom" : "map", placeId: loc.id === "home" ? "home" : undefined };
   return step(cleared, "map");
 }
@@ -514,8 +580,21 @@ export function listMail(state: StoryState): MailItem[] {
           reactions: { yes: ["good", "don't be late. I'll be early"], soon: ["I'll save the dune path"] },
         }]
       : [];
+  const observatoryInvite: MailItem[] =
+    dating(state, "wren") && state.flags["dated:wren"] !== true
+      ? [{
+          id: "wren-observatory-date",
+          who: "wren",
+          lines: ["the observatory is open after dark", "I already have two tickets", "come if you want the quiet kind of night"],
+          replies: [
+            { id: "yes", label: "I'll meet you there.", text: "I'll meet you there.", delta: 2, setFlag: "dateYes:wren" },
+            { id: "soon", label: "The next clear evening.", text: "The next clear evening.", delta: 1, setFlag: "dateYes:wren" },
+          ],
+          reactions: { yes: ["I'll be early", "that's just how I am"], soon: ["I'll hold the tickets"] },
+        }]
+      : [];
   const extra = calendarMail(state).filter((item) => !scripted.some((row) => row.id === item.id));
-  return [...fromMarlowe, ...fromMom, ...shoreInvite, ...scripted, ...extra];
+  return [...fromMarlowe, ...fromMom, ...shoreInvite, ...observatoryInvite, ...scripted, ...extra];
 }
 
 export function unreadCount(state: StoryState): number {
