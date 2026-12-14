@@ -171,7 +171,7 @@ export function PhoneShell({
             <span>${state.money}</span>
           </div>
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 12px" }}>
-            {app === "messages" ? (
+            {app !== "home" && app !== "contact" && app !== "thread" ? (
               <button
                 type="button"
                 onClick={() => onApp("home")}
@@ -189,15 +189,6 @@ export function PhoneShell({
           </div>
           <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: app === "thread" || app === "messages" ? "hidden" : "auto", display: "flex", flexDirection: "column", padding: app === "thread" ? 0 : app === "contact" ? "0 0 12px" : "0 14px 12px", background: app === "thread" ? "#000000" : app === "home" ? wallpaperFor(look, dark) : undefined }}>
       <style>{`@keyframes cozy-type { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }`}</style>
-      {app !== "home" && app !== "contact" && app !== "thread" && app !== "messages" ? (
-        <button
-          type="button"
-          onClick={() => onApp("home")}
-          style={{ ...textLink(accent), alignSelf: "flex-start" }}
-        >
-          ‹ Home
-        </button>
-      ) : null}
       {app === "home" ? (
         <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginTop: 12 }}>
