@@ -110,6 +110,36 @@ export const THREADS: ThreadDef[] = [
       voice: ["careful", "I might actually be flattered", "next time I'll talk, not just play"],
     },
   },
+  {
+    id: "vera-first",
+    who: "vera",
+    incoming: ["Vera", "you didn't fight the third rack", "that's the whole compliment", "I train two people on Monday and Friday evenings if you want something that isn't a class"],
+    replies: [
+      { id: "straight", label: "I'll take the straight version. Monday.", text: "I'll take the straight version. Monday.", delta: 2, setFlag: "vera_train" },
+      { id: "form", label: "Tell me when my form goes. I want to hear it from you.", text: "Tell me when my form goes. I want to hear it from you.", delta: 1, flirt: true, setFlag: "vera_form" },
+      { id: "own", label: "I'll keep to my own sets for now.", text: "I'll keep to my own sets for now.", delta: 0 },
+    ],
+    reactions: {
+      straight: ["Monday", "don't be late", "I won't clap for you"],
+      form: ["I'll tell you", "you might not like the first note", "I'll still say it"],
+      own: ["fine", "the rack is there either way"],
+    },
+  },
+  {
+    id: "lucia-first",
+    who: "lucia",
+    incoming: ["ciao", "I made too much sauce", "this is not a metaphor", "there is a blue bowl with your name on a piece of tape if you want it"],
+    replies: [
+      { id: "bowl", label: "I want the bowl. And the story of the sauce.", text: "I want the bowl. And the story of the sauce.", delta: 2, setFlag: "lucia_sauce" },
+      { id: "blue", label: "I'll come if you're wearing blue.", text: "I'll come if you're wearing blue.", delta: 1, flirt: true, setFlag: "lucia_blue" },
+      { id: "kid", label: "Save some for your kid first. I'll take what's left.", text: "Save some for your kid first. I'll take what's left.", delta: 1 },
+    ],
+    reactions: {
+      bowl: ["good", "it is tomato and patience", "I will talk the whole time"],
+      blue: ["I am always wearing blue", "you will have to be more specific", "I like that you noticed"],
+      kid: ["he eats first", "there is still a bowl", "you are sweet and also correct"],
+    },
+  },
 ];
 
 export function threadById(id: string): ThreadDef | undefined {

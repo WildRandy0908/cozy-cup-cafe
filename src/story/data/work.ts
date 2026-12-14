@@ -21,8 +21,10 @@ export type WorkEvent = {
   id: string;
   text: string;
   /** Marlowe must be on the bake, or this person must already be met and in the café. */
-  requires?: "marlowe" | "wren" | "saoirse";
-  speaker?: "marlowe" | "wren" | "saoirse";
+  requires?: "marlowe" | "wren" | "saoirse" | "vera" | "lucia";
+  speaker?: "marlowe" | "wren" | "saoirse" | "vera" | "lucia";
+  /** Only rolls once that person is on the romance track. */
+  romance?: boolean;
   expr?: Expr;
   choices: WorkChoice[];
 };
@@ -193,6 +195,42 @@ export const WORK_EVENTS: WorkEvent[] = [
       { id: "ice", label: "Get ice, and ask what she was rushing toward.", reply: "\"The morning. I hate being the reason it stumbles.\" She lets you hold the ice there. She doesn't joke her way out of it.", who: "marlowe", delta: 2 },
       { id: "careful", label: "Tell her she should be more careful.", reply: "\"You sound like my mom.\" She says it lightly. She also turns back to the oven a little smaller.", who: "marlowe", delta: -1 },
       { id: "stay-close", label: "Tell her you've got the bar, and she doesn't have to be fine yet.", reply: "She looks at you for a long second. \"Okay. Then I won't be, for a minute.\"", who: "marlowe", delta: 1, flirt: true },
+    ],
+  },
+  {
+    id: "marlowe-romance",
+    text: "The line dies for a minute. Marlowe leans on the pass, flour on one wrist, and looks at you like the café is not the point.",
+    requires: "marlowe",
+    speaker: "marlowe",
+    expr: "happy",
+    romance: true,
+    choices: [
+      { id: "stay", label: "Tell her you've been waiting for a quiet minute with her.", reply: "She doesn't joke. \"Then we have one. Don't spend it on the cups.\"", who: "marlowe", delta: 2, flirt: true },
+      { id: "later", label: "Ask her to walk you out after close.", reply: "\"Yes.\" She says it like she already decided. \"I'll bring the soup. You bring you.\"", who: "marlowe", delta: 2, flirt: true },
+    ],
+  },
+  {
+    id: "wren-romance",
+    text: "Wren has the corner booth and an empty cup. She turns the notebook so the blank page faces you, which is as close as she gets to asking.",
+    requires: "wren",
+    speaker: "wren",
+    expr: "happy",
+    romance: true,
+    choices: [
+      { id: "sit", label: "Sit. Tell her you came over because it was her.", reply: "The feathers by her ears lift. \"Then I'm glad I left the page blank.\"", who: "wren", delta: 2, flirt: true },
+      { id: "later", label: "Ask if she'll still be here when you clock out.", reply: "\"I can be.\" She says it quietly, like a promise she intends to keep.", who: "wren", delta: 1, flirt: true },
+    ],
+  },
+  {
+    id: "saoirse-romance",
+    text: "Saoirse takes the end stool and doesn't order. She just watches you work and lets the joke stay in her pocket.",
+    requires: "saoirse",
+    speaker: "saoirse",
+    expr: "happy",
+    romance: true,
+    choices: [
+      { id: "after", label: "Tell her to stay until you're off the clock.", reply: "\"Bossy.\" Her ears tip. \"I like it. I'll stay.\"", who: "saoirse", delta: 2, flirt: true },
+      { id: "song", label: "Ask for the quiet song, just for you, after close.", reply: "She nods, no grin yet. \"Yeah. That one. I'll wait.\"", who: "saoirse", delta: 2, flirt: true },
     ],
   },
 ];

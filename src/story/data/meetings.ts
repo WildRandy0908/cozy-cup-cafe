@@ -177,7 +177,53 @@ const SAOIRSE: MeetBeat[] = [
   },
 ];
 
-export function meetingBeats(who: "wren" | "saoirse", placeId?: string): MeetBeat[] {
+const VERA: MeetBeat[] = [
+  {
+    scene: "The gym smells like rubber and clean metal. A gray wolf finishes a set, sets the bar down without a clang, and looks you over like she's already decided whether you know what you're doing.",
+    line: "New. Or new to this hour. I'm Vera. I train a few people after my own work. I don't do pep talks.",
+    expr: "neutral",
+    choices: [
+      { id: "v0a", label: "I'm not here for a pep talk. I'll take a straight answer.", delta: 2, reply: "Good. She almost smiles. Then we might get along. The third rack sticks. Don't fight it." },
+      { id: "v0b", label: "Nice to meet you. Mind if I take the bike by the window?", delta: 1, reply: "Take it. She nods at the bike. If it squeaks, it's the belt, not you." },
+      { id: "v0c", label: "I don't need a trainer.", delta: -1, reply: "Didn't offer you one. Vera picks up her towel. The floor's yours." },
+    ],
+  },
+  {
+    scene: "She wipes her hands and stays, not crowding you. The radio is the same station the café plays. She doesn't mention it.",
+    line: "People think strong means you don't get tired. I get tired. I just don't make it everybody's problem. You look like you already have a job that uses your hands.",
+    choices: [
+      { id: "v1a", label: "I work the bar at the Cozy Cup. The tired is real.", delta: 2, reply: "Then you already know the trick. She taps the bar. You stop before your form goes. Not after." },
+      { id: "v1b", label: "Ask her to spot you sometime. Not as a client. As you.", delta: 1, flirt: true, reply: "Vera holds your look a second longer than she has to. Not as a client. All right. Ask me when you mean it, not when you're showing off." },
+      { id: "v1c", label: "I can handle myself.", delta: -1, reply: "Most people can, until they can't. She steps back. I'll be here if the bar gets away from you." },
+    ],
+  },
+];
+
+const LUCIA: MeetBeat[] = [
+  {
+    scene: "The park path is bright. A rabbit in a blue sweater has claimed the bench by the river, a cloth bag beside her and flour still on one cuff. She waves like she's been expecting the next person who walks by.",
+    line: "Ciao. Sit, the bench is big. I'm Lucia. My kid is with my sister this morning, so I get one quiet hour and I refuse to spend it indoors.",
+    expr: "happy",
+    choices: [
+      { id: "l0a", label: "Quiet hours are worth keeping. I'm glad you came out.", delta: 2, reply: "She laughs, warm and immediate. You understand. Some days the sauce can wait. The river cannot." },
+      { id: "l0b", label: "The blue suits you. I'm just walking.", delta: 1, reply: "Blue is the correct color. She says it like a fact. Walk, then. Or sit for a minute. Both are allowed." },
+      { id: "l0c", label: "I was hoping the bench was empty.", delta: -1, reply: "Oh. She gathers the bag a little. I can move. The next bench is in the sun, which is worse, but I will." },
+    ],
+  },
+  {
+    scene: "She talks with her hands. A little heart on a chain catches the light. Somewhere up the path a child laughs, not hers, and she glances that way and then back, unbothered.",
+    line: "I cook too much. It is a problem and also dinner. If you ever want a plate that is mostly tomato and too much garlic, you tell me. I will not be subtle about it.",
+    choices: [
+      { id: "l1a", label: "I'd like that. Too much garlic is the right amount.", delta: 2, reply: "Then you are invited in spirit. She beams. I will find you. This town is not that big." },
+      { id: "l1b", label: "The blue, the cooking, the river. I want to see you here again.", delta: 1, flirt: true, reply: "Lucia's ears tip forward. She is smiling with her whole face. Then I will wear the blue one. Come on a Tuesday. I am usually here." },
+      { id: "l1c", label: "I should keep walking.", delta: 0, reply: "Walk, then. She waves you off, still kind. The bench will be here. So will I, some days." },
+    ],
+  },
+];
+
+export function meetingBeats(who: "wren" | "saoirse" | "vera" | "lucia", placeId?: string): MeetBeat[] {
+  if (who === "vera") return VERA;
+  if (who === "lucia") return LUCIA;
   const beats = who === "wren" ? WREN : SAOIRSE;
   if (!placeId || placeId === "cafe") return beats;
   const copy = beats.map((beat) => ({ ...beat, choices: beat.choices }));

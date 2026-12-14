@@ -18,8 +18,10 @@ export type OutingEvent = {
   text: string;
   /** Only if this person is around on their usual schedule, and already met. */
   requires?: PersonId;
-  speaker?: "marlowe" | "wren" | "saoirse";
+  speaker?: "marlowe" | "wren" | "saoirse" | "vera" | "lucia";
   expr?: Expr;
+  /** Only rolls once that person is on the romance track. */
+  romance?: boolean;
   choices: OutingChoice[];
 };
 
@@ -138,14 +140,56 @@ export const OUTINGS: OutingEvent[] = [
     { id: "tear", label: "Take the number down.", reply: "You might never call. You like having the option.", item: "Walking-partner note" },
     { id: "leave", label: "Leave it for someone who needs it more.", reply: "The board stays useful. You walk home anyway.", pay: 0 },
   ]},
-  { id: "home-mail", place: "home", text: "A letter from the building is under your door. It isn't a bill. It's a reminder that the laundry room lock got fixed.", choices: [
-    { id: "keep", label: "Keep the new code somewhere you'll find it.", reply: "You write it on a card and put it in your bag.", item: "Laundry code" },
-    { id: "bin", label: "Memorize it and recycle the paper.", reply: "You will remember it. Probably. The apartment feels slightly more yours.", pay: 0 },
-  ]},
-  { id: "home-window", place: "home", text: "The window is open and the street is playing the café's radio station again. Your room smells like rain that hasn't started.", choices: [
-    { id: "sit", label: "Sit on the bed and actually rest.", reply: "Ten quiet minutes. You didn't know you were holding your shoulders up.", pay: 0 },
-    { id: "tidy", label: "Use the time to wash a cup.", reply: "The cup is clean. The day is one inch more orderly.", pay: 0 },
-  ]},
+  {
+    id: "vera-romance",
+    place: "gym",
+    requires: "vera",
+    speaker: "vera",
+    expr: "neutral",
+    romance: true,
+    text: "The gym is down to the two of you and a bike that isn't squeaking. Vera rests a hand on the rack and doesn't look away.",
+    choices: [
+      { id: "us", label: "Tell her you come at this hour because she's here.", reply: "She exhales, almost a laugh. \"Then keep coming. I'll save the honest critiques for you.\"", who: "vera", delta: 2, flirt: true },
+      { id: "walk", label: "Ask her to walk you as far as the corner.", reply: "\"Corner's fine.\" She grabs her towel. \"Don't make it a speech. I might say yes to the next block too.\"", who: "vera", delta: 1, flirt: true },
+    ],
+  },
+  {
+    id: "lucia-romance",
+    place: "park",
+    requires: "lucia",
+    speaker: "lucia",
+    expr: "happy",
+    romance: true,
+    text: "Lucia has the blue bench and a paper cup of something that smells like orange. She pats the wood beside her like the invitation was never in doubt.",
+    choices: [
+      { id: "sit", label: "Sit close. Tell her the blue is your favorite thing in the park.", reply: "She laughs into her sleeve. \"Then I will never wear another color here. Come closer. The cup is for sharing.\"", who: "lucia", delta: 2, flirt: true },
+      { id: "dinner", label: "Ask if the sauce offer still stands, and if you can stay after.", reply: "\"It stands.\" Her ears tip forward. \"Stay. My kid is asleep by eight. The second hour is ours.\"", who: "lucia", delta: 2, flirt: true },
+    ],
+  },
+  {
+    id: "wren-romance-out",
+    place: "library",
+    requires: "wren",
+    speaker: "wren",
+    expr: "happy",
+    romance: true,
+    text: "The archive desk is empty except for Wren. She has saved the chair that faces her, and she is pretending she didn't.",
+    choices: [
+      { id: "chair", label: "Take the chair. Tell her you hoped it was saved.", reply: "\"It was.\" She says it to the notebook, then to you. \"I do that now. For you.\"", who: "wren", delta: 2, flirt: true },
+    ],
+  },
+  {
+    id: "saoirse-romance-out",
+    place: "lantern",
+    requires: "saoirse",
+    speaker: "saoirse",
+    expr: "happy",
+    romance: true,
+    text: "Saoirse finds you before the lights go down. The joke she usually leads with doesn't show up.",
+    choices: [
+      { id: "after", label: "Ask her to leave with you when the set is over.", reply: "\"Yeah.\" She hooks a finger in your sleeve, light. \"I'll skip the encore.\"", who: "saoirse", delta: 2, flirt: true },
+    ],
+  },
 ];
 
 export function outingsFor(place: string): OutingEvent[] {

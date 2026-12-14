@@ -41,7 +41,7 @@ export type Bond = {
 };
 
 export type Meeting = {
-  who: "wren" | "saoirse";
+  who: "wren" | "saoirse" | "vera" | "lucia";
   beat: number;
   reply?: string;
   /** After the meeting, start the shift or spend the visit. */
@@ -97,6 +97,8 @@ export type StoryState = {
   bonds: Partial<Record<string, Bond>>;
   /** Small things picked up around town, for later. */
   inventory: string[];
+  /** One continuous text thread per person. */
+  chat: Record<string, ChatLine[]>;
   screen: StoryScreen;
   placeId?: string;
   shift?: ShiftProgress;
@@ -163,7 +165,7 @@ export type ShiftDef = {
 
 export type DropIn = {
   id: string;
-  who: "wren" | "saoirse";
+  who: "wren" | "saoirse" | "vera" | "lucia";
   where: string;
   slots: TimeSlot[];
   weekdays: Weekday[];
@@ -182,7 +184,9 @@ export type DatedEvent = {
   text: string;
 };
 
-export type PersonId = "marlowe" | "wren" | "saoirse" | "ellis" | "dana" | "mom";
+export type PersonId = "marlowe" | "wren" | "saoirse" | "ellis" | "dana" | "mom" | "vera" | "lucia";
+
+export type ChatLine = { id: string; from: "them" | "you"; text: string };
 
 export type PersonDef = {
   id: PersonId;

@@ -8,7 +8,7 @@ import { theme } from "./theme";
  * not invent a second look. Chapter mode keeps its own copy of these pieces.
  */
 export type Expr = "neutral" | "happy" | "awkward";
-export type SpeakerId = "marlowe" | "wren" | "saoirse";
+export type SpeakerId = "marlowe" | "wren" | "saoirse" | "vera" | "lucia";
 
 const CLOSE: Record<SpeakerId, Record<Expr, string>> = {
   marlowe: {
@@ -26,9 +26,20 @@ const CLOSE: Record<SpeakerId, Record<Expr, string>> = {
     happy: asset("art/saoirse/close_happy.webp"),
     awkward: asset("art/saoirse/close_awkward.webp"),
   },
+  vera: {
+    neutral: asset("art/vera/close.webp"),
+    happy: asset("art/vera/close.webp"),
+    awkward: asset("art/vera/close.webp"),
+  },
+  lucia: {
+    neutral: asset("art/lucia/close.webp"),
+    happy: asset("art/lucia/close.webp"),
+    awkward: asset("art/lucia/close.webp"),
+  },
 };
 
-const SPECIES: Record<SpeakerId, string> = { marlowe: "bear", wren: "owl", saoirse: "fox" };
+const SPECIES: Record<SpeakerId, string> = { marlowe: "bear", wren: "owl", saoirse: "fox", vera: "wolf", lucia: "rabbit" };
+const NAMES: Record<SpeakerId, string> = { marlowe: "Marlowe", wren: "Wren", saoirse: "Saoirse", vera: "Vera", lucia: "Lucia" };
 
 export const CAFE_INTERIOR = {
   src: asset("art/backgrounds/bg_interior.webp"),
@@ -103,7 +114,7 @@ export function closeArt(who: SpeakerId, expr: Expr = "neutral"): string {
 
 export function SceneSprite({ who, expr }: { who: SpeakerId; expr: Expr }) {
   const mood = expr === "happy" ? "happy and blushing" : expr === "awkward" ? "looking a little awkward" : "smiling gently";
-  const name = who === "marlowe" ? "Marlowe" : who === "wren" ? "Wren" : "Saoirse";
+  const name = NAMES[who];
   return (
     <img
       src={CLOSE[who][expr]}
