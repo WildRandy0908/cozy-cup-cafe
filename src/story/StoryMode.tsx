@@ -1,4 +1,4 @@
-import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { isImageScene, LOCATIONS, locationById, sceneLayers } from "./data/locations";
 import { asset } from "../game/asset";
 import { meetingBeats } from "./data/meetings";
@@ -41,7 +41,6 @@ import {
   readThread,
   shiftNow,
   SHIFT_BLOCK,
-  readPerson,
   shiftDue,
   syncChat,
   shiftPay,
@@ -409,11 +408,26 @@ function PlayScreen({
   const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
   const [dawn, setDawn] = useState<string | null>(null);
+  const [hop, setHop] = useState<string | null>(null);
+  const travelKey = `${state.screen}:${state.placeId ?? ""}`;
+  const prevTravel = useRef(travelKey);
   useEffect(() => {
     if (!dawn) return;
     const t = setTimeout(() => setDawn(null), 1700);
     return () => clearTimeout(t);
   }, [dawn]);
+  useEffect(() => {
+    if (!hop) return;
+    const t = setTimeout(() => setHop(null), 1400);
+    return () => clearTimeout(t);
+  }, [hop]);
+  useEffect(() => {
+    if (prevTravel.current === travelKey) return;
+    prevTravel.current = travelKey;
+    const place = locationById(state.placeId);
+    const name = state.screen === "map" ? "The city" : state.screen === "bedroom" ? "Your apartment" : place?.name ?? "The city";
+    setHop(`${name} · ${SLOT_LABEL[state.slot]}`);
+  }, [travelKey, state.placeId, state.screen, state.slot]);
   const onShift = state.screen === "shift";
   const unread = unreadCount(state);
 
@@ -431,7 +445,6 @@ function PlayScreen({
   };
 
   const openThread = (id: string) => {
-    update((current) => readPerson(current, id));
     setThreadId(id);
     setPhoneApp("thread");
   };
@@ -485,6 +498,11 @@ function PlayScreen({
         <button type="button" onClick={() => setNote(null)} style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 30, margin: 0, background: "rgba(42,26,16,0.92)", color: "#FFF6EA", borderRadius: 12, padding: "12px 14px", border: "none", font: "inherit", textAlign: "left", cursor: "pointer" }}>
           {note}
         </button>
+      ) : null}
+      {hop && !dawn ? (
+        <div style={{ position: "fixed", inset: 0, zIndex: 55, background: "#000", color: "#F6EBD9", display: "grid", placeItems: "center", animation: "story-dawn 1.4s ease forwards", pointerEvents: "none" }}>
+          <strong style={{ fontSize: 22, textAlign: "center", padding: 24 }}>{hop}</strong>
+        </div>
       ) : null}
       {dawn ? (
         <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#000", color: "#F6EBD9", display: "grid", placeItems: "center", animation: "story-dawn 1.7s ease forwards" }}>
@@ -597,13 +615,14 @@ function Bedroom({
       placeholder={layers.placeholder}
       hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
     >
-      <Script dark={dark} lines={lines.map((text) => ({ text }))} />
-      <button type="button" onClick={onSleep} style={scenePrimary(dark)}>
-        {sleepLabel}
-      </button>
-      <button type="button" onClick={onMap} style={sceneChoice(dark)}>
-        Go out
-      </button>
+      <LineBox dark={dark} resetKey={`${state.slot}:${lines.join("|")}`} steps={lines.map((text) => ({ text, narration: true }))}>
+        <button type="button" onClick={onSleep} style={scenePrimary(dark)}>
+          {sleepLabel}
+        </button>
+        <button type="button" onClick={onMap} style={sceneChoice(dark)}>
+          Go out
+        </button>
+      </LineBox>
     </SceneStage>
   );
 }
@@ -773,20 +792,23 @@ function PlaceScene({
       speaker={people[0] ? { who: people[0].id, expr: people[0].expr } : undefined}
       hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
     >
-      <Script dark={dark} lines={lines} />
-      {talker && !talkPick
-        ? TALKS[talker.id]?.map((choice) => (
-            <button key={choice.id} type="button" onClick={() => update((current) => chooseTalk(current, talker.id, choice.id))} style={sceneChoice(dark)}>
-              {withTone(choice.label, choice)}
+      <LineBox
+        dark={dark}
+        resetKey={`${loc.id}:${talkPick?.id ?? "visit"}`}
+        steps={talkPick ? [{ text: talkPick.reply, name: talker?.name }] : asSteps(lines)}
+      >
+        {talker && !talkPick
+          ? TALKS[talker.id]?.map((choice) => (
+              <button key={choice.id} type="button" onClick={() => update((current) => chooseTalk(current, talker.id, choice.id))} style={sceneChoice(dark)}>
+                {withTone(choice.label, choice)}
+              </button>
+            ))
+          : (
+            <button type="button" onClick={onDone} style={scenePrimary(dark)}>
+              {loc.costsTime ? "Head back" : "Done"}
             </button>
-          ))
-        : null}
-      {talkPick ? <div style={scenePanel(dark)}>{talkPick.reply}</div> : null}
-      {!talker || talkPick ? (
-        <button type="button" onClick={onDone} style={scenePrimary(dark)}>
-          {loc.costsTime ? "Head back" : "Done"}
-        </button>
-      ) : null}
+          )}
+      </LineBox>
     </SceneStage>
   );
 }
@@ -833,10 +855,11 @@ function ShiftView({
         speaker={speaker?.who ? { who: speaker.who, expr: speaker.expr ?? "neutral" } : undefined}
         hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
       >
-        <Script dark={dark} lines={lines} />
-        <button type="button" onClick={() => update(openTheBar)} style={scenePrimary(dark)}>
-          Open the bar
-        </button>
+        <LineBox dark={dark} resetKey={`${shift.id}:intro`} steps={asSteps(lines)}>
+          <button type="button" onClick={() => update(openTheBar)} style={scenePrimary(dark)}>
+            Open the bar
+          </button>
+        </LineBox>
       </SceneStage>
     );
   }
@@ -850,21 +873,23 @@ function ShiftView({
         speaker={event?.speaker ? { who: event.speaker, expr: event.expr ?? "neutral" } : undefined}
         hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
       >
-        <div style={scenePanel(dark)}>{event?.text ?? "The shift moves on."}</div>
-        {picked ? (
-          <>
-            <div style={scenePanel(dark)}>{picked.reply}</div>
+        <LineBox
+          dark={dark}
+          resetKey={`${event?.id ?? "event"}:${picked?.id ?? "ask"}`}
+          steps={picked ? [{ text: picked.reply, name: event?.speaker ? nameOf(event.speaker) : undefined, narration: !event?.speaker }] : [{ text: event?.text ?? "The shift moves on.", narration: true }]}
+        >
+          {picked ? (
             <button type="button" onClick={() => update(finishEvent)} style={scenePrimary(dark)}>
               Back to the bar
             </button>
-          </>
-        ) : (
-          event?.choices.map((choice) => (
-            <button key={choice.id} type="button" onClick={() => update((current) => chooseShiftEvent(current, choice.id))} style={sceneChoice(dark)}>
-              {withTone(choice.label, choice)}
-            </button>
-          ))
-        )}
+          ) : (
+            event?.choices.map((choice) => (
+              <button key={choice.id} type="button" onClick={() => update((current) => chooseShiftEvent(current, choice.id))} style={sceneChoice(dark)}>
+                {withTone(choice.label, choice)}
+              </button>
+            ))
+          )}
+        </LineBox>
       </SceneStage>
     );
   }
@@ -881,20 +906,32 @@ function ShiftView({
         speaker={talk ? { who: "marlowe", expr: "happy" } : undefined}
         hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
       >
-        <div style={scenePanel(dark)}>{talk ? talk.scene : "The break room is quiet. You eat, stretch, and give your hands a minute."}</div>
-        {talk ? <div style={scenePanel(dark)}>{talk.line}</div> : null}
-        {picked ? <div style={scenePanel(dark)}>{picked.reply}</div> : null}
-        {talk && !picked
-          ? talk.choices.map((choice) => (
+        <LineBox
+          dark={dark}
+          resetKey={`break:${picked?.id ?? "talk"}`}
+          steps={
+            picked
+              ? [{ text: picked.reply, name: "Marlowe" }]
+              : talk
+                ? [
+                    { text: talk.scene, narration: true },
+                    { text: talk.line, name: "Marlowe" },
+                  ]
+                : [{ text: "The break room is quiet. You eat, stretch, and give your hands a minute.", narration: true }]
+          }
+        >
+          {talk && !picked ? (
+            talk.choices.map((choice) => (
               <button key={choice.id} type="button" onClick={() => update((current) => chooseBreak(current, choice.id))} style={sceneChoice(dark)}>
                 {withTone(choice.label, choice)}
               </button>
             ))
-          : (
+          ) : (
             <button type="button" onClick={() => update(finishBreak)} style={scenePrimary(dark)}>
               Back to the bar
             </button>
           )}
+        </LineBox>
       </SceneStage>
     );
   }
@@ -917,10 +954,11 @@ function ShiftView({
         speaker={shift.coworkerId ? { who: "marlowe", expr: "happy" } : undefined}
         hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
       >
-        <Script dark={dark} lines={lines} />
-        <button type="button" onClick={() => update(clockOut)} style={scenePrimary(dark)}>
-          Clock out
-        </button>
+        <LineBox dark={dark} resetKey={`${shift.id}:summary`} steps={asSteps(lines)}>
+          <button type="button" onClick={() => update(clockOut)} style={scenePrimary(dark)}>
+            Clock out
+          </button>
+        </LineBox>
       </SceneStage>
     );
   }
@@ -928,28 +966,32 @@ function ShiftView({
   if (!order) return null;
   return (
     <SceneStage dark={dark} image={CAFE_COUNTER} hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}>
-      <div style={scenePanel(dark)}>
-        <div style={{ letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12, opacity: 0.8 }}>
-          Order {progress.index + 1} of {SHIFT_ORDERS.length}
-        </div>
-        <p style={{ margin: 0 }}>{order.prompt}</p>
-      </div>
-      {progress.showingResult ? (
-        <>
-          <div style={scenePanel(dark)}>
-            {progress.lastRight ? "You slide it over. They nod." : "That's not what they asked for. You remake it, and the line waits."}
-          </div>
+      <LineBox
+        dark={dark}
+        resetKey={`${progress.index}:${progress.showingResult ? "done" : "ask"}`}
+        steps={[
+          {
+            text: progress.showingResult
+              ? progress.lastRight
+                ? "You slide it over. They nod."
+                : "That's not what they asked for. You remake it, and the line waits."
+              : `Order ${progress.index + 1} of ${SHIFT_ORDERS.length}. ${order.prompt}`,
+            narration: true,
+          },
+        ]}
+      >
+        {progress.showingResult ? (
           <button type="button" onClick={() => update(nextOrder)} style={scenePrimary(dark)}>
             {progress.index + 1 >= SHIFT_ORDERS.length ? "Finish the orders" : progress.index + 1 === BREAK_AFTER ? "Take a break" : "Next order"}
           </button>
-        </>
-      ) : (
-        order.options.map((option) => (
-          <button key={option} type="button" onClick={() => update((s) => answerOrder(s, option))} style={sceneChoice(dark)}>
-            {option}
-          </button>
-        ))
-      )}
+        ) : (
+          order.options.map((option) => (
+            <button key={option} type="button" onClick={() => update((s) => answerOrder(s, option))} style={sceneChoice(dark)}>
+              {option}
+            </button>
+          ))
+        )}
+      </LineBox>
     </SceneStage>
   );
 }
@@ -976,8 +1018,7 @@ function MeetingView({
   if (!beat) return null;
   const loc = locationById(state.placeId ?? "cafe");
   const layers = loc ? sceneLayers(loc.scene) : undefined;
-  const name = meeting.who === "wren" ? "Wren" : meeting.who === "vera" ? "Vera" : meeting.who === "lucia" ? "Lucia" : "Saoirse";
-  const c = sceneColors(dark);
+  const name = nameOf(meeting.who);
   return (
     <SceneStage
       dark={dark}
@@ -986,25 +1027,30 @@ function MeetingView({
       speaker={{ who: meeting.who, expr: beat.expr ?? "neutral" }}
       hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
     >
-      <div style={scenePanel(dark)}>{beat.scene}</div>
-      <div style={scenePanel(dark)}>
-        <div style={{ color: c.accent, letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12, fontWeight: 600 }}>{name}</div>
-        <p style={{ margin: 0 }}>{beat.line}</p>
-      </div>
-      {meeting.reply ? (
-        <>
-          <div style={scenePanel(dark)}>{meeting.reply}</div>
+      <LineBox
+        dark={dark}
+        resetKey={`${meeting.who}:${meeting.beat}:${meeting.reply ?? ""}`}
+        steps={
+          meeting.reply
+            ? [{ text: meeting.reply, name }]
+            : [
+                { text: beat.scene, narration: true },
+                { text: beat.line, name },
+              ]
+        }
+      >
+        {meeting.reply ? (
           <button type="button" onClick={() => update(advanceMeeting)} style={scenePrimary(dark)}>
             {meeting.beat + 1 >= beats.length ? "That's enough for now" : "Continue"}
           </button>
-        </>
-      ) : (
-        beat.choices.map((choice) => (
-          <button key={choice.id} type="button" onClick={() => update((current) => chooseMeeting(current, choice.id))} style={sceneChoice(dark)}>
-            {withTone(choice.label, choice)}
-          </button>
-        ))
-      )}
+        ) : (
+          beat.choices.map((choice) => (
+            <button key={choice.id} type="button" onClick={() => update((current) => chooseMeeting(current, choice.id))} style={sceneChoice(dark)}>
+              {withTone(choice.label, choice)}
+            </button>
+          ))
+        )}
+      </LineBox>
     </SceneStage>
   );
 }
@@ -1037,19 +1083,23 @@ function OutingView({
       speaker={event.speaker ? { who: event.speaker, expr: event.expr ?? "neutral" } : undefined}
       hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
     >
-      <div style={scenePanel(dark)}>{event.text}</div>
-      {picked ? <div style={scenePanel(dark)}>{picked.reply}</div> : null}
-      {picked ? (
-        <button type="button" onClick={() => update(finishOuting)} style={scenePrimary(dark)}>
-          {loc.costsTime ? "Head back" : "Done"}
-        </button>
-      ) : (
-        event.choices.map((choice) => (
-          <button key={choice.id} type="button" onClick={() => update((current) => chooseOuting(current, choice.id))} style={sceneChoice(dark)}>
-            {withTone(choice.label, choice)}
+      <LineBox
+        dark={dark}
+        resetKey={`${event.id}:${picked?.id ?? "ask"}`}
+        steps={picked ? [{ text: picked.reply, name: event.speaker ? nameOf(event.speaker) : undefined, narration: !event.speaker }] : [{ text: event.text, narration: true }]}
+      >
+        {picked ? (
+          <button type="button" onClick={() => update(finishOuting)} style={scenePrimary(dark)}>
+            {loc.costsTime ? "Head back" : "Done"}
           </button>
-        ))
-      )}
+        ) : (
+          event.choices.map((choice) => (
+            <button key={choice.id} type="button" onClick={() => update((current) => chooseOuting(current, choice.id))} style={sceneChoice(dark)}>
+              {withTone(choice.label, choice)}
+            </button>
+          ))
+        )}
+      </LineBox>
     </SceneStage>
   );
 }
@@ -1083,10 +1133,18 @@ function DateView({
       hud={<StoryHud state={state} unread={unread} onMenu={onMenu} />}
     >
       {date.stage === "play" && beat ? (
-        <>
-          <div style={scenePanel(dark)}>{beat.scene}</div>
-          {beat.line ? <div style={scenePanel(dark)}>{beat.line}</div> : null}
-          {date.reply ? <div style={scenePanel(dark)}>{date.reply}</div> : null}
+        <LineBox
+          dark={dark}
+          resetKey={`${date.who}:${date.beat}:${date.reply ?? ""}`}
+          steps={
+            date.reply
+              ? [{ text: date.reply, name }]
+              : [
+                  { text: beat.scene, narration: true },
+                  ...(beat.line ? [{ text: beat.line, name }] : []),
+                ]
+          }
+        >
           {date.reply ? (
             <button type="button" onClick={() => update(advanceDate)} style={scenePrimary(dark)}>
               Continue
@@ -1094,23 +1152,28 @@ function DateView({
           ) : (
             beat.choices.map((choice, index) => (
               <button key={choice.label} type="button" onClick={() => update((current) => chooseDate(current, index))} style={sceneChoice(dark)}>
-                {withTone(choice.label, choice)}
+                {choice.label}
               </button>
             ))
           )}
-        </>
+        </LineBox>
       ) : null}
       {date.stage === "goodnight" ? (
-        <>
-          <div style={scenePanel(dark)}>{DATE_GOODNIGHT[date.who].scene}</div>
-          <div style={scenePanel(dark)}>{date.half >= 10 ? DATE_GOODNIGHT[date.who].kissLine : DATE_GOODNIGHT[date.who].plainLine}</div>
+        <LineBox
+          dark={dark}
+          resetKey={`${date.who}:night`}
+          steps={[
+            { text: DATE_GOODNIGHT[date.who].scene, narration: true },
+            { text: date.half >= 10 ? DATE_GOODNIGHT[date.who].kissLine : DATE_GOODNIGHT[date.who].plainLine, name },
+          ]}
+        >
           {date.half >= 10 ? (
             <>
               <button type="button" onClick={() => update((current) => chooseGoodnight(current, kissEnding(date.half)))} style={sceneChoice(dark)}>
                 ♥ Kiss {name}
               </button>
               <button type="button" onClick={() => update((current) => chooseGoodnight(current, "hug"))} style={sceneChoice(dark)}>
-                ☺ Not yet. Hold on a little longer.
+                Not yet. Hold on a little longer.
               </button>
             </>
           ) : (
@@ -1118,19 +1181,21 @@ function DateView({
               Say goodnight
             </button>
           )}
-        </>
+        </LineBox>
       ) : null}
       {date.stage === "end" && ending ? (
-        <>
-          <div style={scenePanel(dark)}>
-            <strong>{ending.title}</strong>
-            <p style={{ margin: 0 }}>{ending.text}</p>
-          </div>
-          <div style={scenePanel(dark)}>{ending.line}</div>
+        <LineBox
+          dark={dark}
+          resetKey={`${date.who}:${date.ending}`}
+          steps={[
+            { text: `${ending.title}. ${ending.text}`, narration: true },
+            { text: ending.line, name },
+          ]}
+        >
           <button type="button" onClick={() => update(finishDate)} style={scenePrimary(dark)}>
             Head home
           </button>
-        </>
+        </LineBox>
       ) : null}
     </SceneStage>
   );
@@ -1161,39 +1226,78 @@ function Ending({ dark, state, onExit }: { dark: boolean; state: StoryState; onE
 
 type ScriptLine = { text: string; who?: "marlowe" | "wren" | "saoirse" | "vera" | "lucia"; expr?: "neutral" | "happy" | "awkward"; name?: string };
 
-function Script({ dark, lines }: { dark: boolean; lines: ScriptLine[] }) {
-  const [done, setDone] = useState(0);
+type BeatStep = { text: string; name?: string; narration?: boolean };
+
+/** One line at a time, the way chapter mode does it. Narration, then the spoken line. */
+function LineBox({
+  dark,
+  steps,
+  resetKey,
+  children,
+}: {
+  dark: boolean;
+  steps: BeatStep[];
+  resetKey: string;
+  children: ReactNode;
+}) {
+  const [index, setIndex] = useState(0);
+  const [typed, setTyped] = useState(false);
   const [skip, setSkip] = useState(0);
+  const [lock, setLock] = useState(false);
+  useEffect(() => {
+    setIndex(0);
+    setTyped(false);
+    setSkip(0);
+    setLock(false);
+  }, [resetKey]);
+  const step = steps[Math.min(index, Math.max(steps.length - 1, 0))];
+  const last = index >= steps.length - 1;
   const c = sceneColors(dark);
+  const advance = () => {
+    if (!typed) {
+      setSkip((n) => n + 1);
+      setTyped(true);
+      setLock(true);
+      window.setTimeout(() => setLock(false), 350);
+      return;
+    }
+    if (!last) {
+      setIndex((n) => n + 1);
+      setTyped(false);
+    }
+  };
+  if (!step) return null;
   return (
     <>
-      {lines.slice(0, done + 1).map((line, index) => (
-        <div key={`${line.text}-${index}`} style={scenePanel(dark)}>
-          {line.name ? (
-            <div style={{ color: c.accent, letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12, fontWeight: 600 }}>{line.name}</div>
-          ) : null}
-          <p style={{ margin: 0 }}>
-            {index < done ? (
-              line.text
-            ) : (
-              <Typewriter
-                text={line.text}
-                skip={skip}
-                onDone={() => {
-                  if (index === done) setDone((n) => n + 1);
-                }}
-              />
-            )}
-          </p>
-        </div>
-      ))}
-      {done < lines.length ? (
-        <button type="button" onClick={() => setSkip((n) => n + 1)} style={sceneChoice(dark)}>
+      <button type="button" onClick={advance} style={{ ...scenePanel(dark), textAlign: "left", cursor: "pointer" }}>
+        {step.name && !step.narration ? (
+          <div style={{ color: c.accent, letterSpacing: "0.06em", textTransform: "uppercase", fontSize: 12, fontWeight: 600 }}>{step.name}</div>
+        ) : null}
+        <p style={{ margin: 0, fontStyle: step.narration ? "italic" : undefined }}>
+          <Typewriter key={`${resetKey}:${index}`} text={step.text} skip={skip} onDone={() => setTyped(true)} />
+        </p>
+      </button>
+      {typed && !last ? (
+        <button type="button" onClick={() => { setIndex((n) => n + 1); setTyped(false); }} style={scenePrimary(dark)}>
           Continue
         </button>
       ) : null}
+      {typed && last && !lock ? children : null}
     </>
   );
+}
+
+function asSteps(lines: ScriptLine[]): BeatStep[] {
+  return lines.map((line) => ({ text: line.text, name: line.name, narration: !line.name }));
+}
+
+function nameOf(who: string): string {
+  if (who === "marlowe") return "Marlowe";
+  if (who === "wren") return "Wren";
+  if (who === "saoirse") return "Saoirse";
+  if (who === "vera") return "Vera";
+  if (who === "lucia") return "Lucia";
+  return who;
 }
 
 function Dialog({

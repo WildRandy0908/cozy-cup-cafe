@@ -1,5 +1,5 @@
-import type { CSSProperties } from "react";
-import { closeArt, sceneChoice, sceneColors, scenePrimary } from "../game/scene";
+import { useEffect, useState, type CSSProperties } from "react";
+import { Typewriter, closeArt, sceneChoice, sceneColors, scenePrimary } from "../game/scene";
 import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
@@ -74,15 +74,19 @@ export function PhoneShell({
         inset: 0,
         zIndex: 40,
         background: "rgba(12, 8, 6, 0.55)",
-        display: "grid",
-        placeItems: "center",
+        display: "flex",
+        alignItems: "center",
+        justifyContent: "center",
         padding: 16,
+        boxSizing: "border-box",
       }}
     >
       <div
         style={{
-          width: "min(390px, 100%)",
-          height: "min(760px, 100%)",
+          width: "min(390px, calc(100vw - 32px))",
+          height: "min(740px, calc(100dvh - 32px))",
+          maxHeight: "calc(100dvh - 32px)",
+          flex: "0 0 auto",
           background: "#1C1C1E",
           borderRadius: 36,
           padding: 10,
@@ -94,12 +98,13 @@ export function PhoneShell({
           style={{
             height: "100%",
             borderRadius: 28,
-            background: page,
-            color: ink,
+            background: app === "contact" ? "linear-gradient(180deg, #7A6BB5 0%, #3A2A55 42%, #1A1428 100%)" : page,
+            color: app === "contact" ? "#FFFFFF" : ink,
             fontFamily: theme.font.family,
             display: "flex",
             flexDirection: "column",
             overflow: "hidden",
+            minHeight: 0,
           }}
         >
           <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px 4px", fontSize: 13 }}>
@@ -112,18 +117,18 @@ export function PhoneShell({
               Close
             </button>
           </div>
-          <div style={{ flex: 1, overflowY: "auto", padding: "0 14px 12px", background: app === "home" ? (dark ? "radial-gradient(circle at 20% 8%, rgba(255,255,255,0.18), transparent 42%), linear-gradient(165deg, #1A3A4A, #3A261C 72%)" : "radial-gradient(circle at 18% 10%, rgba(255,255,255,0.75), transparent 36%), linear-gradient(165deg, #8ECAE6, #F4E4C4 50%, #E39B78)") : undefined }}>
-      {app !== "home" ? (
+          <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: app === "contact" ? "0 0 12px" : "0 14px 12px", background: app === "home" ? (dark ? "radial-gradient(circle at 20% 8%, rgba(255,255,255,0.18), transparent 42%), linear-gradient(165deg, #1A3A4A, #3A261C 72%)" : "radial-gradient(circle at 18% 10%, rgba(255,255,255,0.75), transparent 36%), linear-gradient(165deg, #8ECAE6, #F4E4C4 50%, #E39B78)") : undefined }}>
+      {app !== "home" && app !== "contact" ? (
         <button
           type="button"
-          onClick={() => onApp(app === "thread" ? "messages" : app === "contact" ? "contacts" : "home")}
+          onClick={() => onApp(app === "thread" ? "messages" : "home")}
           style={{ ...textLink(accent), alignSelf: "flex-start" }}
         >
-          ‹ {app === "thread" ? "Messages" : app === "contact" ? "Contacts" : "Home"}
+          ‹ {app === "thread" ? "Messages" : "Home"}
         </button>
       ) : null}
       {app === "home" ? (
-        <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 420 }}>
+        <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginTop: 12 }}>
             {apps.map((item) => (
               <button key={item.id} type="button" onClick={() => onApp(item.id)} style={iconButton}>
@@ -153,7 +158,7 @@ export function PhoneShell({
       ) : null}
       {app === "contacts" ? <Contacts state={state} muted={muted} accent={accent} card={card} onContact={onContact} /> : null}
       {app === "contact" && contactId ? (
-        <ContactDetail dark={dark} state={state} muted={muted} accent={accent} card={card} contactId={contactId} onThread={onThread} />
+        <ContactDetail state={state} contactId={contactId} onThread={onThread} onBack={() => onApp("contacts")} />
       ) : null}
       {app === "messages" ? (
         <Messages state={state} muted={muted} accent={accent} card={card} onThread={onThread} />
@@ -246,77 +251,85 @@ function Contacts({
 }
 
 function ContactDetail({
-  dark,
   state,
-  muted,
-  accent,
-  card,
   contactId,
   onThread,
+  onBack,
 }: {
-  dark: boolean;
   state: StoryState;
-  muted: string;
-  accent: string;
-  card: CSSProperties;
   contactId: string;
   onThread: (id: string) => void;
+  onBack: () => void;
 }) {
   const person = PEOPLE[contactId as keyof typeof PEOPLE];
+  const [favorite, setFavorite] = useState(false);
+  const [busy, setBusy] = useState<string | null>(null);
   if (!person) return null;
   const bond = state.bonds[contactId] ?? startBond();
-  const sprite = contactId === "marlowe" || contactId === "wren" || contactId === "saoirse" || contactId === "vera" || contactId === "lucia" ? closeArt(contactId, "neutral") : null;
+  const glass: CSSProperties = {
+    background: "rgba(255,255,255,0.14)",
+    border: "1px solid rgba(255,255,255,0.18)",
+    borderRadius: 16,
+    color: "#fff",
+  };
+  const actions: { id: string; label: string; live?: boolean }[] = [
+    { id: "message", label: "message", live: true },
+    { id: "call", label: "call" },
+    { id: "video", label: "video" },
+    { id: "mail", label: "mail" },
+  ];
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
-      {sprite ? (
-        <img src={sprite} alt="" style={{ width: 160, alignSelf: "center", borderRadius: 16 }} />
-      ) : (
-        <div
-          aria-hidden="true"
-          style={{
-            width: 96,
-            height: 96,
-            alignSelf: "center",
-            borderRadius: 48,
-            display: "grid",
-            placeItems: "center",
-            background: dark ? "#3B2C22" : "#E7D3C0",
-            color: accent,
-            fontSize: 36,
-            fontWeight: 600,
-          }}
-        >
-          {person.name.slice(0, 1)}
-        </div>
-      )}
-      <div style={{ ...card, cursor: "default" }}>
-        <strong>{person.name}</strong>
-        <span style={{ display: "block", color: muted, marginTop: 4 }}>{person.phone}</span>
-        <span style={{ display: "block", marginTop: 8 }}>{bondLabel(contactId, bond, state.flags)}</span>
-        <span style={{ display: "block", color: muted, marginTop: 4 }}>Level {bond.level} of 5</span>
-        <span style={{ display: "flex", gap: 6, marginTop: 8 }} aria-label={`Level ${bond.level} of 5`}>
-          {[1, 2, 3, 4, 5].map((n) => {
-            const filled = n < bond.level;
-            const current = n === bond.level;
-            return (
-              <span
-                key={n}
-                style={{
-                  width: 16,
-                  height: 16,
-                  borderRadius: 99,
-                  boxSizing: "border-box",
-                  border: `2px solid ${accent}`,
-                  background: filled ? accent : current && bond.points > 0 ? accent : "transparent",
-                  opacity: current && bond.points > 0 && bond.points < POINTS_PER_LEVEL ? 0.45 : 1,
-                }}
-              />
-            );
-          })}
+    <div style={{ display: "flex", flexDirection: "column", alignItems: "center", gap: 14, padding: "8px 16px 20px", color: "#fff" }}>
+      <button
+        type="button"
+        onClick={onBack}
+        aria-label="Back"
+        style={{ alignSelf: "flex-start", width: 36, height: 36, borderRadius: 18, border: "none", background: "rgba(255,255,255,0.18)", color: "#fff", fontSize: 22, cursor: "pointer" }}
+      >
+        ‹
+      </button>
+      <div style={{ padding: 5, borderRadius: "50%", border: "2px solid rgba(255,255,255,0.45)", boxShadow: "0 0 0 8px rgba(255,255,255,0.08)" }}>
+        <Face id={contactId} size={128} />
+      </div>
+      <strong style={{ fontSize: 28, letterSpacing: -0.4 }}>{person.name}</strong>
+      <div style={{ display: "flex", gap: 18 }}>
+        {actions.map((action) => (
+          <button
+            key={action.id}
+            type="button"
+            aria-label={action.label}
+            onClick={() => (action.live ? onThread(contactId) : setBusy("They're busy."))}
+            style={{ width: 52, height: 52, borderRadius: 26, border: "none", background: "rgba(255,255,255,0.16)", color: "#fff", cursor: "pointer" }}
+          >
+            <ActionGlyph id={action.id} />
+          </button>
+        ))}
+      </div>
+      {busy ? <p style={{ margin: 0, opacity: 0.85 }}>{busy}</p> : null}
+      <div style={{ ...glass, width: "100%", padding: "14px 16px" }}>
+        <div style={{ opacity: 0.7, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>Relationship</div>
+        <strong style={{ display: "block", marginTop: 6 }}>{bondLabel(contactId, bond, state.flags)}</strong>
+        <span style={{ display: "flex", gap: 6, marginTop: 10 }} aria-label={`Level ${bond.level} of 5`}>
+          {[1, 2, 3, 4, 5].map((n) => (
+            <span
+              key={n}
+              style={{
+                width: 18,
+                height: 18,
+                borderRadius: 9,
+                background: n < bond.level || (n === bond.level && bond.points >= POINTS_PER_LEVEL) ? "#fff" : n === bond.level && bond.points > 0 ? "rgba(255,255,255,0.55)" : "transparent",
+                border: "2px solid rgba(255,255,255,0.85)",
+              }}
+            />
+          ))}
         </span>
       </div>
-      <button type="button" onClick={() => onThread(contactId)} style={scenePrimary(dark)}>
-        Messages
+      <div style={{ ...glass, width: "100%", padding: "14px 16px" }}>
+        <div style={{ opacity: 0.7, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>Notes</div>
+        <p style={{ margin: "6px 0 0" }}>{person.phone}</p>
+      </div>
+      <button type="button" onClick={() => setFavorite((v) => !v)} style={{ ...glass, width: "100%", padding: "14px 16px", textAlign: "left", font: "inherit", cursor: "pointer" }}>
+        {favorite ? "In Favorites" : "Add to Favorites"}
       </button>
     </div>
   );
@@ -373,31 +386,73 @@ function ThreadView({
   onChange: (next: StoryState) => void;
 }) {
   const person = PEOPLE[threadId as keyof typeof PEOPLE];
-  if (!person) return null;
   const lines = state.chat[threadId] ?? [];
-  const open = [...listMail(state)].reverse().find((item) => item.who === threadId && item.replies?.length && !state.inbox[item.id]?.replyId);
+  const mail = listMail(state);
+  const unread = mail.some((item) => item.who === threadId && !state.inbox[item.id]?.read);
+  const animateFrom = unread ? lines.reduce((at, line, index) => (line.from === "you" ? index + 1 : at), 0) : lines.length;
+  const [shown, setShown] = useState(lines.length);
+  const [phase, setPhase] = useState<"type" | "text" | "done">("done");
+  useEffect(() => {
+    if (unread && animateFrom < lines.length) {
+      setShown(animateFrom);
+      setPhase("type");
+    } else {
+      setShown(lines.length);
+      setPhase("done");
+    }
+  }, [threadId]);
+  useEffect(() => {
+    if (phase !== "type") return;
+    const t = window.setTimeout(() => setPhase("text"), 450);
+    return () => window.clearTimeout(t);
+  }, [phase, shown]);
+  useEffect(() => {
+    if (phase !== "done") return;
+    onChange(readPerson(state, threadId));
+  }, [phase, threadId]);
+  if (!person) return null;
+  const open = [...mail].reverse().find((item) => item.who === threadId && item.replies?.length && !state.inbox[item.id]?.replyId);
   const topics = textedToday(state, threadId) ? [] : topicsFor(threadId as keyof typeof PEOPLE, state.bonds[threadId] ?? startBond());
+  const live = lines[shown];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
       {lines.length === 0 ? <p style={{ color: mutedFrom(dark) }}>No messages yet. You can start one.</p> : null}
-      {lines.map((line) => (
+      {lines.slice(0, shown).map((line) => (
         <Bubble key={line.id} dark={dark} mine={line.from === "you"} text={fill(line.text, state.player)} />
       ))}
-      {open?.replies?.map((item) => (
-        <button
-          key={item.id}
-          type="button"
-          onClick={() => onChange(replyToThread(readPerson(state, threadId), open.id, item.id))}
-          style={sceneChoice(dark)}
-        >
-          {withTone(item.label, item, "text")}
-        </button>
-      ))}
-      {topics.map((topic) => (
-        <button key={topic.id} type="button" onClick={() => onChange(startText(state, threadId, topic.id))} style={sceneChoice(dark)}>
-          {withTone(topic.label, topic, "text")}
-        </button>
-      ))}
+      {phase === "type" && live?.from === "them" ? <Bubble dark={dark} mine={false} text="···" /> : null}
+      {phase === "text" && live ? (
+        <Bubble dark={dark} mine={live.from === "you"} text="">
+          <Typewriter
+            text={fill(live.text, state.player)}
+            skip={0}
+            onDone={() => {
+              const next = shown + 1;
+              setShown(next);
+              setPhase(next < lines.length ? "type" : "done");
+            }}
+          />
+        </Bubble>
+      ) : null}
+      {phase === "done" ? (
+        <>
+          {open?.replies?.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              onClick={() => onChange(replyToThread(readPerson(state, threadId), open.id, item.id))}
+              style={sceneChoice(dark)}
+            >
+              {withTone(item.label, item)}
+            </button>
+          ))}
+          {topics.map((topic) => (
+            <button key={topic.id} type="button" onClick={() => onChange(startText(state, threadId, topic.id))} style={sceneChoice(dark)}>
+              {withTone(topic.label, topic)}
+            </button>
+          ))}
+        </>
+      ) : null}
     </div>
   );
 }
@@ -406,16 +461,56 @@ function mutedFrom(dark: boolean): string {
   return dark ? "#D8C3AA" : "#6B5648";
 }
 
-function Face({ id }: { id: string }) {
+function Face({ id, size = 44 }: { id: string; size?: number }) {
   const art = id === "marlowe" || id === "wren" || id === "saoirse" || id === "vera" || id === "lucia" ? closeArt(id, "neutral") : null;
   if (!art) {
     return (
-      <span aria-hidden="true" style={{ width: 44, height: 44, borderRadius: 22, background: "#8E8E93", color: "#fff", display: "grid", placeItems: "center", flex: "0 0 auto" }}>
+      <span aria-hidden="true" style={{ width: size, height: size, borderRadius: size / 2, background: "rgba(255,255,255,0.2)", color: "#fff", display: "grid", placeItems: "center", flex: "0 0 auto" }}>
         <PersonGlyph />
       </span>
     );
   }
-  return <img src={art} alt="" style={{ width: 44, height: 44, borderRadius: 22, objectFit: "cover", objectPosition: "center 18%", flex: "0 0 auto" }} />;
+  return (
+    <span style={{ width: size, height: size, borderRadius: size / 2, overflow: "hidden", position: "relative", flex: "0 0 auto", display: "inline-block", background: "#2A1C16" }}>
+      <img
+        src={art}
+        alt=""
+        style={{ position: "absolute", width: size * 2.8, maxWidth: "none", height: "auto", left: "50%", top: size * -0.02, transform: "translateX(-50%)" }}
+      />
+    </span>
+  );
+}
+
+function ActionGlyph({ id }: { id: string }) {
+  const common = { width: 22, height: 22, viewBox: "0 0 24 24", fill: "none", stroke: "currentColor", strokeWidth: 1.8 };
+  if (id === "message") {
+    return (
+      <svg {...common} aria-hidden="true">
+        <path d="M5 6h14v9H8l-3 3V6z" />
+      </svg>
+    );
+  }
+  if (id === "call") {
+    return (
+      <svg {...common} aria-hidden="true">
+        <path d="M7 4h3l1.5 4-2 1.5a12 12 0 0 0 5 5L16 13l4 1.5V18a2 2 0 0 1-2 2A14 14 0 0 1 4 8a2 2 0 0 1 2-2z" />
+      </svg>
+    );
+  }
+  if (id === "video") {
+    return (
+      <svg {...common} aria-hidden="true">
+        <rect x="3" y="7" width="12" height="10" rx="2" />
+        <path d="M15 11l6-3v8l-6-3z" />
+      </svg>
+    );
+  }
+  return (
+    <svg {...common} aria-hidden="true">
+      <rect x="4" y="6" width="16" height="12" rx="2" />
+      <path d="M4 8l8 6 8-6" />
+    </svg>
+  );
 }
 
 function PersonGlyph() {
@@ -476,7 +571,7 @@ function RentApp({
   );
 }
 
-function Bubble({ dark, mine, text }: { dark: boolean; mine: boolean; text: string }) {
+function Bubble({ dark, mine, text, children }: { dark: boolean; mine: boolean; text?: string; children?: React.ReactNode }) {
   return (
     <div
       style={{
@@ -489,7 +584,7 @@ function Bubble({ dark, mine, text }: { dark: boolean; mine: boolean; text: stri
         border: mine ? "none" : `1px solid ${dark ? "rgba(224,168,104,0.28)" : "rgba(168,101,58,0.2)"}`,
       }}
     >
-      {text}
+      {children ?? text}
     </div>
   );
 }
