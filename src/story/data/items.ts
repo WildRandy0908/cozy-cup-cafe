@@ -5,7 +5,7 @@ export type ItemDef = {
   name: string;
   category: ItemCategory;
   price: number;
-  shop?: "florist" | "plush";
+  shop?: "florist" | "plush" | "food";
 };
 
 export type ItemStack = { id: string; qty: number };
@@ -17,7 +17,20 @@ export const ITEMS: ItemDef[] = [
   { id: "plush-bear", name: "Little bear", category: "gift", price: 12, shop: "plush" },
   { id: "plush-fox", name: "Fox plush", category: "gift", price: 12, shop: "plush" },
   { id: "plush-bunny", name: "Bunny plush", category: "gift", price: 10, shop: "plush" },
+  { id: "pretzel", name: "Soft pretzel", category: "consumable", price: 4, shop: "food" },
+  { id: "lemonade", name: "Lemonade", category: "consumable", price: 3, shop: "food" },
+  { id: "cafe-pastry", name: "Day-old pastry", category: "consumable", price: 3 },
+  { id: "home-meal", name: "Home-cooked plate", category: "consumable", price: 0 },
 ];
+
+/** What each person actually likes. A liked gift is worth more. */
+export const GIFT_LIKES: Record<string, string[]> = {
+  marlowe: ["rose", "plush-bear"],
+  wren: ["daisy"],
+  saoirse: ["plush-fox"],
+  vera: ["rose"],
+  lucia: ["blue-bouquet", "plush-bunny"],
+};
 
 export function itemById(id: string): ItemDef | undefined {
   return ITEMS.find((item) => item.id === id);
@@ -31,7 +44,7 @@ export function itemCategory(id: string): ItemCategory {
   return itemById(id)?.category ?? "other";
 }
 
-export function shopItems(shop: "florist" | "plush"): ItemDef[] {
+export function shopItems(shop: "florist" | "plush" | "food"): ItemDef[] {
   return ITEMS.filter((item) => item.shop === shop);
 }
 

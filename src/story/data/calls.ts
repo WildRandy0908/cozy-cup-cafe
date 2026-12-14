@@ -86,7 +86,7 @@ const CHAT: Record<PersonId, CallScript> = {
 
 const HANGOUT: Partial<Record<PersonId, CallScript>> = {
   marlowe: {
-    narration: "Marlowe shows up with a tin and flour on one sleeve. She takes the chair by the window like she has been here before.",
+    narration: "Marlowe shows up with a tin and flour on one sleeve. She takes the chair in the living room like she has been here before.",
     line: "I brought the corner pieces. Your apartment smells like rain. I like it.",
     decline: "Not yet. I want to know you better before I take my shoes off in your kitchen.",
     choices: [
@@ -95,7 +95,7 @@ const HANGOUT: Partial<Record<PersonId, CallScript>> = {
     ],
   },
   wren: {
-    narration: "Wren stands in the doorway with her notebook hugged to her chest, then comes in and chooses the quietest chair.",
+    narration: "Wren stands in the living room doorway with her notebook hugged to her chest, then chooses the quietest chair.",
     line: "I told Pip I was at a friend's. He asked seventeen questions. I answered three.",
     decline: "I don't come over yet. The library is easier. Ask me again when this feels less new.",
     choices: [
@@ -104,7 +104,7 @@ const HANGOUT: Partial<Record<PersonId, CallScript>> = {
     ],
   },
   saoirse: {
-    narration: "Saoirse knocks with the ukulele still on her back and looks around like she is deciding the room is safe.",
+    narration: "Saoirse knocks with the ukulele still on her back and looks around the living room like she is deciding it is safe.",
     line: "Okay. No stage. Just your lamp and whatever you have in the cupboard.",
     decline: "Coming over is a bigger song than I'm ready to play. Keep the stool warm and ask later.",
     choices: [
@@ -113,7 +113,7 @@ const HANGOUT: Partial<Record<PersonId, CallScript>> = {
     ],
   },
   vera: {
-    narration: "Vera arrives exactly when she said she would, towel over one shoulder, and takes in the apartment without comment.",
+    narration: "Vera arrives exactly when she said she would, towel over one shoulder, and takes in the living room without comment.",
     line: "Nice. You actually live here. I brought nothing. That was on purpose.",
     decline: "I don't do apartments until I trust the person in them. Keep showing up at the gym.",
     choices: [
@@ -122,7 +122,7 @@ const HANGOUT: Partial<Record<PersonId, CallScript>> = {
     ],
   },
   lucia: {
-    narration: "Lucia comes in with a blue bowl wrapped in a towel and a story already started.",
+    narration: "Lucia comes into the living room with a blue bowl wrapped in a towel and a story already started.",
     line: "My sister has my kid until eight. I brought sauce and I will not apologize for the garlic.",
     decline: "Coming to your home is a big hello. Let us have more benches first.",
     choices: [

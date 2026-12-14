@@ -6,7 +6,7 @@ import { THREADS } from "./data/threads";
 import { workEventById } from "./data/work";
 import { MONTH_DAYS, migrateSlot } from "./time";
 import { outingById } from "./data/outings";
-import type { Bond, ChatLine, DateProgress, InboxEntry, Meeting, OutingProgress, Player, StoryState, TimeSlot } from "./types";
+import type { Bond, ChatLine, DateProgress, InboxEntry, Meeting, OutingProgress, Plan, Player, StoryState, TimeSlot } from "./types";
 
 /** Kept apart from the chapter save (`cozy-cup-cafe.v1`). */
 export const STORY_STORAGE_KEY = "cozy-cup-cafe.story.v1";
@@ -20,7 +20,9 @@ export type StoryFile = {
 };
 
 const PRONOUNS = new Set(["she", "he", "they", "custom"]);
-const SCREENS = new Set(["bedroom", "map", "scene", "shift", "meeting", "outing", "date", "mall", "shop", "call", "ending"]);
+const SCREENS = new Set(["bedroom", "home", "room", "map", "scene", "shift", "meeting", "outing", "date", "mall", "shop", "call", "ending"]);
+const ROOMS = new Set(["bath", "living", "kitchen", "guest"]);
+const PLAN_SLOTS = new Set(["earlyMorning", "morning", "noon", "afternoon", "evening", "night"]);
 const STARTERS = ["marlowe", "ellis", "dana", "mom"] as const;
 const PLACES = new Set(LOCATIONS.map((l) => l.id));
 const PEOPLE = new Set(["marlowe", "wren", "saoirse", "ellis", "dana", "mom", "vera", "lucia"]);
@@ -104,6 +106,9 @@ export function sanitizeState(raw: unknown): StoryState | null {
     chat?: Record<string, ChatLine[]>;
     shop?: string;
     call?: { who?: string; kind?: string; from?: string; placeId?: string };
+    favorites?: string[];
+    plans?: Plan[];
+    room?: string;
   };
   if (s.v !== 1 && s.v !== 2) return null;
   const player = asPlayer(s.player);
@@ -213,6 +218,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
       };
     }
   }
+  if (screen === "room" && !(s.room && ROOMS.has(s.room))) screen = "home";
   const bonds = migrateBonds(s.bonds, met);
   const inventory = cleanInventory(s.inventory);
   return {
@@ -233,14 +239,17 @@ export function sanitizeState(raw: unknown): StoryState | null {
     inventory,
     chat: cleanChat(s.chat),
     screen,
-    placeId: screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" || screen === "mall" || screen === "shop" || screen === "call" ? placeId ?? (screen === "mall" || screen === "shop" ? "mall" : screen === "date" ? "orchard" : "cafe") : undefined,
-    shop: screen === "shop" && (s.shop === "florist" || s.shop === "plush") ? s.shop : undefined,
+    placeId: screen === "home" || screen === "room" || screen === "bedroom" ? "home" : screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" || screen === "mall" || screen === "shop" || screen === "call" ? placeId ?? (screen === "mall" || screen === "shop" ? "mall" : screen === "date" ? "orchard" : "cafe") : undefined,
+    shop: screen === "shop" && (s.shop === "florist" || s.shop === "plush" || s.shop === "food") ? s.shop : undefined,
+    favorites: cleanFavorites(s.favorites),
+    plans: cleanPlans(s.plans),
+    room: screen === "room" && s.room && ROOMS.has(s.room) ? (s.room as StoryState["room"]) : undefined,
     call:
       screen === "call" && s.call && typeof s.call.who === "string" && PEOPLE.has(s.call.who) && (s.call.kind === "chat" || s.call.kind === "hangout")
         ? {
             who: s.call.who,
             kind: s.call.kind,
-            from: s.call.from === "bedroom" || s.call.from === "map" || s.call.from === "scene" ? s.call.from : "map",
+            from: s.call.from === "bedroom" || s.call.from === "home" || s.call.from === "room" || s.call.from === "map" || s.call.from === "scene" ? s.call.from : "map",
             placeId: typeof s.call.placeId === "string" ? s.call.placeId : undefined,
           }
         : undefined,
@@ -249,6 +258,32 @@ export function sanitizeState(raw: unknown): StoryState | null {
     outing: screen === "outing" ? outing : undefined,
     date: screen === "date" ? date : undefined,
   };
+}
+
+function cleanFavorites(raw: unknown): string[] {
+  if (!Array.isArray(raw)) return [];
+  return [...new Set(raw.filter((id): id is string => typeof id === "string" && PEOPLE.has(id)))];
+}
+
+function cleanPlans(raw: unknown): Plan[] {
+  if (!Array.isArray(raw)) return [];
+  const plans: Plan[] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const plan = entry as Plan;
+    if (typeof plan.who !== "string" || !PEOPLE.has(plan.who)) continue;
+    if (!MONTHS.has(plan.month) || typeof plan.day !== "number") continue;
+    if (!PLAN_SLOTS.has(plan.slot) || typeof plan.place !== "string") continue;
+    plans.push({
+      id: typeof plan.id === "string" ? plan.id.slice(0, 80) : `${plan.who}-${plan.month}-${plan.day}-${plan.slot}`,
+      who: plan.who,
+      month: plan.month,
+      day: plan.day,
+      slot: plan.slot,
+      place: plan.place.slice(0, 40),
+    });
+  }
+  return plans.slice(0, 24);
 }
 
 function cleanInventory(raw: unknown): StoryState["inventory"] {
