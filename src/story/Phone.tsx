@@ -170,7 +170,19 @@ export function PhoneShell({
             <span style={{ color: muted }}>{formatWhen(state.month, state.day, state.slot)}</span>
             <span>${state.money}</span>
           </div>
-          <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 12px" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "0 12px" }}>
+            {app === "messages" ? (
+              <button
+                type="button"
+                onClick={() => onApp("home")}
+                aria-label="Back to Home screen"
+                style={{ ...textLink(accent), minHeight: 32, minWidth: 32, fontSize: 30, lineHeight: 1, padding: "0 4px" }}
+              >
+                ‹
+              </button>
+            ) : (
+              <span />
+            )}
             <button type="button" onClick={onClose} style={{ ...textLink(accent), minHeight: 32 }}>
               Close
             </button>
