@@ -417,7 +417,7 @@ function PlayScreen({
 }) {
   const [menu, setMenu] = useState(false);
   const [phone, setPhone] = useState(false);
-  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar">("home");
+  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "settings">("home");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -1239,14 +1239,16 @@ function CallView({
   const script = call.kind === "chat" ? chatScript(call.who) : hangoutScript(call.who);
   if (!script) return null;
   const gifts = call.kind === "hangout" ? state.inventory.filter((row) => itemCategory(row.id) === "gift" && row.qty > 0) : [];
-  const loc = locationById(call.kind === "hangout" ? "home" : call.placeId ?? "home");
+  const hangout = call.kind === "hangout";
+  const loc = locationById(hangout ? "home" : call.placeId ?? "home");
   const layers = loc ? sceneLayers(loc.scene) : undefined;
+  const hangoutImage = { src: asset("art/backgrounds/bg_livingroom.webp"), alt: "The living room" };
   const speaker = call.who === "marlowe" || call.who === "wren" || call.who === "saoirse" || call.who === "vera" || call.who === "lucia" ? call.who : undefined;
   return (
     <SceneStage
       dark={dark}
-      image={layers?.image}
-      placeholder={layers?.placeholder}
+      image={hangout ? hangoutImage : layers?.image}
+      placeholder={hangout ? { name: "Living room", from: "#E4D4EA", to: "#6A4A78" } : layers?.placeholder}
       speaker={speaker ? { who: speaker, expr: "neutral" } : undefined}
       hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
     >
@@ -1594,7 +1596,7 @@ function HomeMap({
 
 const ROOM_LOOK: Record<"bath" | "living" | "kitchen" | "guest", { name: string; from: string; to: string; src: string; line: string; action: string }> = {
   bath: { name: "Bathroom", from: "#D5E6EE", to: "#3E6274", src: "art/backgrounds/bg_bathroom.webp", line: "The mirror is a little fogged. The towel is yours.", action: "Wash up" },
-  living: { name: "Living room", from: "#E7C8A4", to: "#6B4226", src: "art/backgrounds/bg_apartment.webp", line: "The couch faces a small screen. This is where people sit when they come over.", action: "Watch something" },
+  living: { name: "Living room", from: "#E4D4EA", to: "#6A4A78", src: "art/backgrounds/bg_livingroom.webp", line: "The couch faces a small screen. This is where people sit when they come over.", action: "Watch something" },
   kitchen: { name: "Kitchen", from: "#F3E0C4", to: "#8A5A32", src: "art/backgrounds/bg_kitchen.webp", line: "A pan, a plate, and the window over the sink.", action: "Cook a meal" },
   guest: { name: "Guest bedroom", from: "#E4D4EA", to: "#5C4568", src: "art/backgrounds/bg_guestroom.webp", line: "The extra bed is made. Nobody is using it.", action: "Straighten the quilt" },
 };

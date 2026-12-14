@@ -85,6 +85,35 @@ export type InboxEntry = {
   read: boolean;
 };
 
+export type PhoneLook = {
+  wallpaper: "gradient" | "harbor" | "dusk" | "linen";
+  bubble: "blue" | "green" | "amber" | "rose";
+  accent: "blue" | "green" | "amber" | "rose";
+  text: "small" | "regular" | "large";
+};
+
+/** A saved picture. `src` and `sprite` are public asset paths, not image bytes. */
+export type SavedPhoto = {
+  id: string;
+  src: string;
+  alt: string;
+  sprite?: string;
+  month: number;
+  day: number;
+  slot: TimeSlot;
+};
+
+/** A character text that has not landed in the thread yet. */
+export type OutboxItem = {
+  id: string;
+  who: string;
+  text: string;
+  month: number;
+  day: number;
+  slot: TimeSlot;
+  image?: string;
+};
+
 export type StoryState = {
   v: 2;
   player: Player;
@@ -117,6 +146,12 @@ export type StoryState = {
   call?: { who: string; kind: "chat" | "hangout"; from: StoryScreen; placeId?: string };
   /** One continuous text thread per person. */
   chat: Record<string, ChatLine[]>;
+  /** How many lines of each thread the player has already seen. */
+  chatSeen: Record<string, number>;
+  /** Thank-you texts and new incoming lines waiting to appear. */
+  outbox: OutboxItem[];
+  photos: SavedPhoto[];
+  phoneLook: PhoneLook;
   screen: StoryScreen;
   placeId?: string;
   shift?: ShiftProgress;
@@ -204,7 +239,16 @@ export type DatedEvent = {
 
 export type PersonId = "marlowe" | "wren" | "saoirse" | "ellis" | "dana" | "mom" | "vera" | "lucia";
 
-export type ChatLine = { id: string; from: "them" | "you"; text: string };
+export type ChatLine = {
+  id: string;
+  from: "them" | "you";
+  text: string;
+  month?: number;
+  day?: number;
+  slot?: TimeSlot;
+  /** Public asset path for a picture in the thread. */
+  image?: string;
+};
 
 export type PersonDef = {
   id: PersonId;

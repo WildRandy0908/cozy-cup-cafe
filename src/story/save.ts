@@ -6,7 +6,8 @@ import { THREADS } from "./data/threads";
 import { workEventById } from "./data/work";
 import { MONTH_DAYS, migrateSlot } from "./time";
 import { outingById } from "./data/outings";
-import type { Bond, ChatLine, DateProgress, InboxEntry, Meeting, OutingProgress, Plan, Player, StoryState, TimeSlot } from "./types";
+import { DEFAULT_PHONE } from "./logic";
+import type { Bond, ChatLine, DateProgress, InboxEntry, Meeting, OutboxItem, OutingProgress, PhoneLook, Plan, Player, SavedPhoto, StoryState, TimeSlot } from "./types";
 
 /** Kept apart from the chapter save (`cozy-cup-cafe.v1`). */
 export const STORY_STORAGE_KEY = "cozy-cup-cafe.story.v1";
@@ -109,6 +110,10 @@ export function sanitizeState(raw: unknown): StoryState | null {
     favorites?: string[];
     plans?: Plan[];
     room?: string;
+    chatSeen?: Record<string, number>;
+    outbox?: OutboxItem[];
+    photos?: SavedPhoto[];
+    phoneLook?: PhoneLook;
   };
   if (s.v !== 1 && s.v !== 2) return null;
   const player = asPlayer(s.player);
@@ -238,6 +243,10 @@ export function sanitizeState(raw: unknown): StoryState | null {
     bonds,
     inventory,
     chat: cleanChat(s.chat),
+    chatSeen: cleanSeen(s.chatSeen),
+    outbox: cleanOutbox(s.outbox),
+    photos: cleanPhotos(s.photos),
+    phoneLook: cleanPhone(s.phoneLook),
     screen,
     placeId: screen === "home" || screen === "room" || screen === "bedroom" ? "home" : screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" || screen === "mall" || screen === "shop" || screen === "call" ? placeId ?? (screen === "mall" || screen === "shop" ? "mall" : screen === "date" ? "orchard" : "cafe") : undefined,
     shop: screen === "shop" && (s.shop === "florist" || s.shop === "plush" || s.shop === "food") ? s.shop : undefined,
@@ -301,6 +310,90 @@ function cleanInventory(raw: unknown): StoryState["inventory"] {
   return [...totals.entries()].filter(([, qty]) => qty > 0).map(([id, qty]) => ({ id, qty }));
 }
 
+const LOOK_WALLS = new Set(["gradient", "harbor", "dusk", "linen"]);
+const LOOK_COLORS = new Set(["blue", "green", "amber", "rose"]);
+const LOOK_TEXT = new Set(["small", "regular", "large"]);
+const PLAN_SLOT_SET = PLAN_SLOTS;
+
+function cleanLine(line: ChatLine): ChatLine {
+  const month = line.month;
+  const day = line.day;
+  const slot = line.slot;
+  const image = typeof line.image === "string" && line.image.length > 0 && line.image.length < 180 && !line.image.startsWith("data:") ? line.image : undefined;
+  return {
+    id: line.id.slice(0, 80),
+    from: line.from,
+    text: line.text.slice(0, 400),
+    month: typeof month === "number" && MONTHS.has(month) ? month : undefined,
+    day: typeof day === "number" ? day : undefined,
+    slot: typeof slot === "string" && PLAN_SLOT_SET.has(slot) ? slot : undefined,
+    image,
+  };
+}
+
+function cleanSeen(raw: unknown): Record<string, number> {
+  const seen: Record<string, number> = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return seen;
+  for (const [who, count] of Object.entries(raw as Record<string, number>)) {
+    if (!PEOPLE.has(who) || typeof count !== "number" || !Number.isFinite(count)) continue;
+    seen[who] = Math.max(0, Math.min(400, Math.floor(count)));
+  }
+  return seen;
+}
+
+function cleanOutbox(raw: unknown): StoryState["outbox"] {
+  if (!Array.isArray(raw)) return [];
+  const items: StoryState["outbox"] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const item = entry as OutboxItem;
+    if (typeof item.who !== "string" || !PEOPLE.has(item.who)) continue;
+    if (typeof item.id !== "string" || typeof item.text !== "string") continue;
+    if (!MONTHS.has(item.month) || typeof item.slot !== "string" || !PLAN_SLOT_SET.has(item.slot)) continue;
+    items.push({
+      id: item.id.slice(0, 80),
+      who: item.who,
+      text: item.text.slice(0, 400),
+      month: item.month,
+      day: item.day,
+      slot: item.slot,
+      image: typeof item.image === "string" && !item.image.startsWith("data:") ? item.image.slice(0, 180) : undefined,
+    });
+  }
+  return items.slice(0, 40);
+}
+
+function cleanPhotos(raw: unknown): StoryState["photos"] {
+  if (!Array.isArray(raw)) return [];
+  const photos: StoryState["photos"] = [];
+  for (const entry of raw) {
+    if (!entry || typeof entry !== "object") continue;
+    const photo = entry as SavedPhoto;
+    if (typeof photo.id !== "string" || typeof photo.src !== "string" || photo.src.startsWith("data:")) continue;
+    if (!MONTHS.has(photo.month) || typeof photo.slot !== "string" || !PLAN_SLOT_SET.has(photo.slot)) continue;
+    photos.push({
+      id: photo.id.slice(0, 80),
+      src: photo.src.slice(0, 180),
+      alt: typeof photo.alt === "string" ? photo.alt.slice(0, 160) : "Photo",
+      sprite: typeof photo.sprite === "string" && !photo.sprite.startsWith("data:") ? photo.sprite.slice(0, 180) : undefined,
+      month: photo.month,
+      day: photo.day,
+      slot: photo.slot,
+    });
+  }
+  return photos.slice(0, 60);
+}
+
+function cleanPhone(raw: unknown): PhoneLook {
+  const look = raw && typeof raw === "object" ? (raw as PhoneLook) : DEFAULT_PHONE;
+  return {
+    wallpaper: LOOK_WALLS.has(look.wallpaper) ? look.wallpaper : "gradient",
+    bubble: LOOK_COLORS.has(look.bubble) ? look.bubble : "blue",
+    accent: LOOK_COLORS.has(look.accent) ? look.accent : "amber",
+    text: LOOK_TEXT.has(look.text) ? look.text : "regular",
+  };
+}
+
 function cleanChat(raw: unknown): StoryState["chat"] {
   const chat: StoryState["chat"] = {};
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return chat;
@@ -309,7 +402,7 @@ function cleanChat(raw: unknown): StoryState["chat"] {
     chat[who] = lines
       .filter((line) => line && (line.from === "them" || line.from === "you") && typeof line.text === "string" && typeof line.id === "string")
       .slice(0, 200)
-      .map((line) => ({ id: line.id.slice(0, 80), from: line.from, text: line.text.slice(0, 400) }));
+      .map((line) => cleanLine(line));
   }
   return chat;
 }

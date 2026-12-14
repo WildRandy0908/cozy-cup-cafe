@@ -2,7 +2,7 @@ import { ROMANCEABLE, applyBond, startBond } from "./data/bonds";
 import { breakTalkFor } from "./data/breakTalk";
 import { DATE_POINTS, dateBeats, halfFor, kissEnding, type DateEndingId, type DateWho } from "./data/dates";
 import { DATED_EVENTS } from "./data/events";
-import { locationById } from "./data/locations";
+import { locationById, sceneLayers } from "./data/locations";
 import { calendarMail, type MailItem } from "./data/mail";
 import { marloweMail, marloweShiftVoice } from "./data/marlowe";
 import { meetingBeats } from "./data/meetings";
@@ -10,6 +10,9 @@ import { momMail } from "./data/mom";
 import { SMALL_TALK, topicsFor } from "./data/topics";
 import { chatScript, hangoutScript } from "./data/calls";
 import { GIFT_LIKES, addStack, itemById, itemCategory, takeStack } from "./data/items";
+import { giftThanks } from "./data/thanks";
+import { asset } from "../game/asset";
+import { CITY_DAY, CITY_EVENING, CITY_NIGHT, closeArt } from "../game/scene";
 import { outingById, outingsFor } from "./data/outings";
 import { DROP_INS } from "./data/people";
 import { RENT } from "./data/rent";
@@ -19,7 +22,14 @@ import { THREADS } from "./data/threads";
 import { WORK_EVENTS, workEventById } from "./data/work";
 import { fill } from "./pronouns";
 import { SLOTS, dayIndex, nextMoment, weekdayOf } from "./time";
-import type { DatedEvent, DropIn, PersonId, Plan, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
+import type { ChatLine, DatedEvent, DropIn, PersonId, PhoneLook, Plan, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
+
+export const DEFAULT_PHONE: PhoneLook = {
+  wallpaper: "gradient",
+  bubble: "blue",
+  accent: "amber",
+  text: "regular",
+};
 import type { ThreadDef } from "./data/threads";
 
 export function freshState(player: Player): StoryState {
@@ -42,6 +52,10 @@ export function freshState(player: Player): StoryState {
     favorites: [],
     plans: [],
     chat: {},
+    chatSeen: {},
+    outbox: [],
+    photos: [],
+    phoneLook: { ...DEFAULT_PHONE },
     screen: "bedroom",
   };
 }
@@ -215,23 +229,115 @@ export function buyItem(state: StoryState, id: string): StoryState {
   return { ...state, money: state.money - item.price, inventory: addStack(state.inventory, id) };
 }
 
-export function giveGift(state: StoryState, who: string, id: string): StoryState {
-  if (itemCategory(id) !== "gift") return state;
-  if (!state.inventory.some((row) => row.id === id && row.qty > 0)) return state;
-  return grant({ ...state, inventory: takeStack(state.inventory, id) }, who, 2);
+function queueThanks(state: StoryState, who: string, itemId: string): StoryState {
+  const lines = giftThanks(who, itemId, state.bonds[who] ?? startBond());
+  let outbox = state.outbox;
+  lines.forEach((text, index) => {
+    const id = `thanks:${who}:${itemId}:${state.month}-${state.day}-${state.slot}:${outbox.length}:${index}`;
+    outbox = [...outbox, { id, who, text, month: state.month, day: state.day, slot: state.slot }];
+  });
+  return { ...state, outbox };
 }
 
-/** Phone gift for someone on the romance track. Liked gifts are worth more. Once a day. */
+function spendGift(state: StoryState, who: string, id: string, delta: number): StoryState | null {
+  if (itemCategory(id) !== "gift") return null;
+  if (!state.inventory.some((row) => row.id === id && row.qty > 0)) return null;
+  return queueThanks(grant({ ...state, inventory: takeStack(state.inventory, id) }, who, delta), who, id);
+}
+
+export function giveGift(state: StoryState, who: string, id: string): StoryState {
+  return spendGift(state, who, id, who === "mom" ? 1 : 2) ?? state;
+}
+
+/** Phone gift. Romance track, or Mom as a thank-you. Liked gifts are worth more. Once a day. */
 export function giveGiftDaily(state: StoryState, who: string, id: string): StoryState {
   const bond = state.bonds[who];
-  if (!bond || bond.track !== "romance") return state;
+  const mom = who === "mom";
+  if (!bond || (!mom && bond.track !== "romance")) return state;
   const key = `gifted:${who}:${state.month}-${state.day}`;
   if (state.flags[key]) return state;
-  const given = giveGift(state, who, id);
-  if (given === state) return state;
-  const liked = (GIFT_LIKES[who] ?? []).includes(id);
-  const boosted = liked ? grant(given, who, 1) : given;
-  return { ...boosted, flags: { ...boosted.flags, [key]: true } };
+  const liked = !mom && (GIFT_LIKES[who] ?? []).includes(id);
+  const given = spendGift(state, who, id, mom ? 1 : liked ? 3 : 2);
+  if (!given) return state;
+  return { ...given, flags: { ...given.flags, [key]: true } };
+}
+
+export function deliverOutbox(state: StoryState): StoryState {
+  const next = state.outbox[0];
+  if (!next) return state;
+  const rows = [...(state.chat[next.who] ?? [])];
+  if (!rows.some((row) => row.id === next.id)) {
+    rows.push({ id: next.id, from: "them", text: next.text, month: next.month, day: next.day, slot: next.slot, image: next.image });
+  }
+  return { ...state, outbox: state.outbox.slice(1), chat: { ...state.chat, [next.who]: rows } };
+}
+
+export function setPhoneLook(state: StoryState, patch: Partial<PhoneLook>): StoryState {
+  return { ...state, phoneLook: { ...state.phoneLook, ...patch } };
+}
+
+export function saveMessagePhoto(state: StoryState, who: string, lineId: string): StoryState {
+  const line = (state.chat[who] ?? []).find((item) => item.id === lineId);
+  if (!line?.image) return state;
+  const id = `msg:${line.id}`;
+  if (state.photos.some((photo) => photo.id === id)) return state;
+  return {
+    ...state,
+    photos: [...state.photos, { id, src: line.image, alt: line.text || "A picture from a text", month: line.month ?? state.month, day: line.day ?? state.day, slot: line.slot ?? state.slot }],
+  };
+}
+
+const ROOM_ART: Record<string, { src: string; alt: string }> = {
+  bath: { src: asset("art/backgrounds/bg_bathroom.webp"), alt: "The bathroom" },
+  living: { src: asset("art/backgrounds/bg_livingroom.webp"), alt: "The living room" },
+  kitchen: { src: asset("art/backgrounds/bg_kitchen.webp"), alt: "The kitchen" },
+  guest: { src: asset("art/backgrounds/bg_guestroom.webp"), alt: "The guest bedroom" },
+};
+
+function currentShot(state: StoryState): { src: string; alt: string; sprite?: string } | null {
+  let src: string | undefined;
+  let alt = "A photo";
+  let where = state.placeId;
+  if (state.screen === "room" && state.room && ROOM_ART[state.room]) {
+    src = ROOM_ART[state.room].src;
+    alt = ROOM_ART[state.room].alt;
+    where = "home";
+  } else if (state.screen === "bedroom" || state.screen === "home") {
+    src = asset("art/backgrounds/bg_apartment.webp");
+    alt = "The bedroom";
+    where = "home";
+  } else if (state.screen === "shop") {
+    const shop = state.shop ?? "florist";
+    const file = shop === "florist" ? "bg_florist.webp" : shop === "food" ? "bg_foodcourt.webp" : "bg_buildaplush.webp";
+    src = asset(`art/backgrounds/${file}`);
+    alt = shop === "food" ? "The food court" : shop === "florist" ? "The floral shop" : "Build-A-Plush";
+    where = "mall";
+  } else if (state.screen === "map") {
+    const plate = state.slot === "night" ? CITY_NIGHT : state.slot === "evening" ? CITY_EVENING : CITY_DAY;
+    src = plate.src;
+    alt = plate.alt;
+    where = undefined;
+  } else if (where) {
+    const loc = locationById(where);
+    const layers = loc ? sceneLayers(loc.scene) : undefined;
+    src = layers?.image?.src;
+    alt = layers?.image?.alt ?? loc?.name ?? alt;
+  }
+  if (!src) return null;
+  const person = where ? peopleVisible(state, where)[0] : undefined;
+  const sprite =
+    person && (person.id === "marlowe" || person.id === "wren" || person.id === "saoirse" || person.id === "vera" || person.id === "lucia")
+      ? closeArt(person.id, person.expr === "happy" ? "happy" : person.expr === "awkward" ? "awkward" : "neutral")
+      : undefined;
+  return { src, alt, sprite };
+}
+
+export function takePhoto(state: StoryState): StoryState {
+  const shot = currentShot(state);
+  if (!shot) return state;
+  const id = `shot:${state.month}-${state.day}-${state.slot}:${state.screen}:${state.placeId ?? state.room ?? "here"}`;
+  if (state.photos.some((photo) => photo.id === id)) return state;
+  return { ...state, photos: [...state.photos, { id, src: shot.src, alt: shot.alt, sprite: shot.sprite, month: state.month, day: state.day, slot: state.slot }] };
 }
 
 export function buyPastry(state: StoryState): StoryState {
@@ -263,7 +369,7 @@ export function skipPlan(state: StoryState, id: string): StoryState {
   if (!plan) return state;
   const granted = grant(state, plan.who, -3);
   const rows = [...(granted.chat[plan.who] ?? [])];
-  rows.push({ id: `missed-${plan.id}`, from: "them", text: "I waited. You didn't come. That one hurt." });
+  rows.push({ id: `missed-${plan.id}`, from: "them", text: "I waited. You didn't come. That one hurt.", month: state.month, day: state.day, slot: state.slot });
   return { ...granted, plans: state.plans.filter((item) => item.id !== id), chat: { ...granted.chat, [plan.who]: rows } };
 }
 
@@ -674,31 +780,38 @@ export function unreadCount(state: StoryState): number {
   return people.size;
 }
 
+function stamped(state: StoryState, id: string, from: "them" | "you", text: string): ChatLine {
+  return { id, from, text, month: state.month, day: state.day, slot: state.slot };
+}
+
 export function syncChat(state: StoryState): StoryState {
   const chat: StoryState["chat"] = { ...(state.chat ?? {}) };
+  let outbox = [...(state.outbox ?? [])];
   let changed = false;
   for (const mail of listMail(state)) {
     const rows = chat[mail.who] ? [...chat[mail.who]] : [];
-    const have = new Set(rows.map((row) => row.id));
-    mail.lines.forEach((text, index) => {
-      const id = `${mail.id}:t${index}`;
-      if (have.has(id)) return;
-      rows.push({ id, from: "them", text });
-      have.add(id);
+    const hadHistory = rows.length > 0;
+    const have = new Set([...rows.map((row) => row.id), ...outbox.filter((item) => item.who === mail.who).map((item) => item.id)]);
+    const keep = (line: ChatLine) => {
+      if (have.has(line.id)) return;
+      if (line.from === "them" && hadHistory) {
+        outbox.push({ id: line.id, who: mail.who, text: line.text, month: state.month, day: state.day, slot: state.slot, image: line.image });
+      } else {
+        rows.push(line);
+      }
+      have.add(line.id);
       changed = true;
-    });
+    };
+    mail.lines.forEach((text, index) => keep(stamped(state, `${mail.id}:t${index}`, "them", text)));
     const replyId = state.inbox[mail.id]?.replyId;
     const reply = replyId ? mail.replies?.find((item) => item.id === replyId) : undefined;
     if (reply && !have.has(`${mail.id}:you`)) {
-      rows.push({ id: `${mail.id}:you`, from: "you", text: reply.text });
-      (mail.reactions?.[reply.id] ?? []).forEach((text, index) => {
-        rows.push({ id: `${mail.id}:r${index}`, from: "them", text });
-      });
-      changed = true;
+      keep(stamped(state, `${mail.id}:you`, "you", reply.text));
+      (mail.reactions?.[reply.id] ?? []).forEach((text, index) => keep(stamped(state, `${mail.id}:r${index}`, "them", text)));
     }
-    if (changed) chat[mail.who] = rows;
+    if (rows.length) chat[mail.who] = rows;
   }
-  return changed ? { ...state, chat } : state;
+  return changed ? { ...state, chat, outbox } : state;
 }
 
 export function textedToday(state: StoryState, who: string): boolean {
@@ -713,8 +826,8 @@ export function startText(state: StoryState, who: string, topicId: string): Stor
   const granted = topic.delta || topic.flirt ? grant(state, who, topic.delta, topic.flirt) : state;
   const rows = [...(granted.chat[who] ?? [])];
   const base = `you:${who}:${state.month}-${state.day}:${topic.id}`;
-  rows.push({ id: `${base}:you`, from: "you", text: topic.you });
-  topic.them.forEach((text, index) => rows.push({ id: `${base}:t${index}`, from: "them", text }));
+  rows.push(stamped(state, `${base}:you`, "you", topic.you));
+  topic.them.forEach((text, index) => rows.push(stamped(state, `${base}:t${index}`, "them", text)));
   const flags = { ...granted.flags, [`texted:${who}:${state.month}-${state.day}`]: true };
   if (topic.id !== "small") flags[`usedText:${who}:${topic.id}`] = true;
   return { ...granted, chat: { ...granted.chat, [who]: rows }, flags };

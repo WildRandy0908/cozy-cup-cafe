@@ -1,11 +1,11 @@
-import { useEffect, useState, type CSSProperties } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { asset } from "../game/asset";
 import { Typewriter, closeArt, sceneChoice, sceneColors, scenePrimary } from "../game/scene";
 import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
-import { bondReady, bookPlan, calledToday, giveGiftDaily, listMail, payRent, readPerson, rentStatus, replyToThread, shiftNow, startText, textedToday, toggleFavorite, unreadCount, weekNumber } from "./logic";
+import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, readPerson, rentStatus, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, textedToday, toggleFavorite, unreadCount, weekNumber } from "./logic";
 import { chatScript, hangoutScript } from "./data/calls";
 import { itemCategory, itemName } from "./data/items";
 import { locationById } from "./data/locations";
@@ -15,7 +15,7 @@ import { SMALL_TALK, topicsFor } from "./data/topics";
 import { withTone } from "./marks";
 import { fill } from "./pronouns";
 import { MONTH_DAYS, MONTH_LABEL, SLOTS, SLOT_LABEL, WEEKDAYS, addDay, dayIndex, formatWhen, weekdayOf } from "./time";
-import type { TimeSlot } from "./types";
+import type { ChatLine, PhoneLook, TimeSlot } from "./types";
 
 const CLOCK: Record<string, string> = {
   earlyMorning: "6:40",
@@ -27,7 +27,33 @@ const CLOCK: Record<string, string> = {
 };
 import type { StoryState } from "./types";
 
-type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar";
+type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "settings";
+
+const BUBBLE: Record<PhoneLook["bubble"], string> = {
+  blue: "#0A84FF",
+  green: "#34C759",
+  amber: "#C47A3A",
+  rose: "#E85D8C",
+};
+
+const CLOCK_FACE: Record<string, string> = {
+  earlyMorning: "6:40 AM",
+  morning: "9:15 AM",
+  noon: "12:05 PM",
+  afternoon: "3:20 PM",
+  evening: "7:10 PM",
+  night: "10:45 PM",
+};
+
+const WEEKDAY_NAME: Record<string, string> = {
+  mon: "Monday",
+  tue: "Tuesday",
+  wed: "Wednesday",
+  thu: "Thursday",
+  fri: "Friday",
+  sat: "Saturday",
+  sun: "Sunday",
+};
 
 export function PhoneShell({
   dark,
@@ -55,8 +81,16 @@ export function PhoneShell({
   onStartCall: (who: string, kind: "chat" | "hangout") => void;
 }) {
   const [photo, setPhoto] = useState<string | null>(null);
+  const look = state.phoneLook ?? DEFAULT_PHONE;
   const c = sceneColors(dark);
-  const accent = c.accent;
+  const accent = BUBBLE[look.accent] ?? c.accent;
+  useEffect(() => {
+    if (!state.outbox.length) return;
+    if (app !== "messages" && !(app === "thread" && threadId === state.outbox[0]?.who)) return;
+    const delay = app === "thread" ? 40 : 900;
+    const timer = window.setTimeout(() => onChange(deliverOutbox(state)), delay);
+    return () => window.clearTimeout(timer);
+  }, [state.outbox, app, threadId]);
   const page = dark ? "#1A120E" : "#F6F1EA";
   const ink = dark ? "#F6EBD9" : "#3A2A22";
   const muted = dark ? "#D8C3AA" : "#6B5648";
@@ -71,7 +105,13 @@ export function PhoneShell({
     width: "100%",
     cursor: "pointer",
   };
-  const unread = unreadCount(state);
+  const unreadPeople = new Set(state.outbox.map((item) => item.who));
+  for (const id of state.met) {
+    const count = state.chat[id]?.length ?? 0;
+    const seen = state.chatSeen[id];
+    if (typeof seen === "number" && seen < count) unreadPeople.add(id);
+  }
+  const unread = unreadCount(state) + unreadPeople.size;
   const apps: { id: PhoneApp; label: string; glyph: string; badge?: number; color: string }[] = [
     { id: "messages", label: "Messages", glyph: "mail", badge: unread, color: "#34C759" },
     { id: "contacts", label: "Contacts", glyph: "person", badge: 0, color: "#8E8E93" },
@@ -79,6 +119,8 @@ export function PhoneShell({
     { id: "inventory", label: "Inventory", glyph: "bag", badge: 0, color: "#8E8E93" },
     { id: "news", label: "News", glyph: "news", badge: 0, color: "#0A84FF" },
     { id: "calendar", label: "Calendar", glyph: "calendar", badge: 0, color: "#FF3B30" },
+    { id: "photos", label: "Photos", glyph: "photos", badge: 0, color: "#FF9F0A" },
+    { id: "settings", label: "Settings", glyph: "settings", badge: 0, color: "#8E8E93" },
   ];
   const dock = apps.slice(0, 4);
   return (
@@ -133,14 +175,15 @@ export function PhoneShell({
               Close
             </button>
           </div>
-          <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", padding: app === "contact" ? "0 0 12px" : "0 14px 12px", background: app === "home" ? (dark ? "radial-gradient(circle at 20% 8%, rgba(255,255,255,0.18), transparent 42%), linear-gradient(165deg, #1A3A4A, #3A261C 72%)" : "radial-gradient(circle at 18% 10%, rgba(255,255,255,0.75), transparent 36%), linear-gradient(165deg, #8ECAE6, #F4E4C4 50%, #E39B78)") : undefined }}>
-      {app !== "home" && app !== "contact" ? (
+          <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: app === "thread" || app === "messages" ? "hidden" : "auto", display: "flex", flexDirection: "column", padding: app === "thread" ? 0 : app === "contact" ? "0 0 12px" : "0 14px 12px", background: app === "thread" ? "#000000" : app === "home" ? wallpaperFor(look, dark) : undefined }}>
+      <style>{`@keyframes cozy-type { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }`}</style>
+      {app !== "home" && app !== "contact" && app !== "thread" && app !== "messages" ? (
         <button
           type="button"
-          onClick={() => onApp(app === "thread" ? "messages" : "home")}
+          onClick={() => onApp("home")}
           style={{ ...textLink(accent), alignSelf: "flex-start" }}
         >
-          ‹ {app === "thread" ? "Messages" : "Home"}
+          ‹ Home
         </button>
       ) : null}
       {app === "home" ? (
@@ -155,10 +198,6 @@ export function PhoneShell({
                 <span style={iconLabel}>{item.label}</span>
               </button>
             ))}
-            <div style={iconButton} aria-hidden="true">
-              <span style={{ ...iconFace, background: "transparent", border: "1.5px dashed rgba(255,255,255,0.25)" }} />
-              <span style={iconLabel}> </span>
-            </div>
           </div>
           <div style={{ marginTop: "auto", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.7)", borderRadius: 24, padding: 10 }}>
             {dock.map((item) => (
@@ -185,14 +224,21 @@ export function PhoneShell({
         />
       ) : null}
       {app === "messages" ? (
-        <Messages state={state} muted={muted} accent={accent} card={card} onThread={onThread} />
+        <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1 }}>
+          <h1 style={{ margin: "4px 2px 8px", fontSize: 34, letterSpacing: -0.6 }}>Messages</h1>
+          <div style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto" }}>
+            <Messages state={state} muted={muted} onThread={onThread} />
+          </div>
+        </div>
       ) : null}
       {app === "rent" ? <RentApp dark={dark} state={state} muted={muted} card={card} onChange={onChange} /> : null}
       {app === "inventory" ? <InventoryApp state={state} muted={muted} /> : null}
       {app === "news" ? <NewsApp state={state} muted={muted} card={card} /> : null}
       {app === "calendar" ? <CalendarApp dark={dark} state={state} muted={muted} card={card} /> : null}
+      {app === "photos" ? <PhotosApp state={state} muted={muted} onChange={onChange} /> : null}
+      {app === "settings" ? <SettingsApp state={state} look={look} muted={muted} onChange={onChange} /> : null}
       {app === "thread" && threadId ? (
-        <ThreadView dark={dark} state={state} threadId={threadId} onChange={onChange} />
+        <ThreadView state={state} look={look} threadId={threadId} onChange={onChange} onBack={() => onApp("messages")} />
       ) : null}
       <span style={{ display: "none" }}>{c.text}</span>
           </div>
@@ -403,44 +449,70 @@ function ContactDetail({
       <button type="button" onClick={() => onChange(toggleFavorite(state, contactId))} style={{ ...glass, width: "100%", padding: "14px 16px", textAlign: "left", font: "inherit", cursor: "pointer" }}>
         {state.favorites.includes(contactId) ? "In Favorites" : "Add to Favorites"}
       </button>
-      {bond.track === "romance" ? <GiftBox state={state} who={contactId} onChange={onChange} /> : null}
+      {bond.track === "romance" || contactId === "mom" ? <GiftBox state={state} who={contactId} onChange={onChange} /> : null}
       {bond.track === "romance" || bond.status >= 1 ? <PlanBox state={state} who={contactId} onChange={onChange} /> : null}
     </div>
   );
 }
 
+function messageRank(state: StoryState, id: string): number {
+  const last = (state.chat[id] ?? []).at(-1);
+  const waiting = state.outbox.find((item) => item.who === id);
+  const stamp = waiting ?? last;
+  if (!stamp?.month || !stamp.day || !stamp.slot) return last ? 0 : -1;
+  return dayIndex(stamp.month, stamp.day) * 10 + SLOTS.indexOf(stamp.slot);
+}
+
+function listWhen(state: StoryState, line: ChatLine | undefined): string {
+  if (!line?.month || !line.day || !line.slot) return "";
+  const today = dayIndex(state.month, state.day);
+  const then = dayIndex(line.month, line.day);
+  if (then === today) return CLOCK_FACE[line.slot] ?? "";
+  if (then === today - 1) return "Yesterday";
+  if (today - then > 1 && today - then < 7) return WEEKDAY_NAME[weekdayOf(line.month, line.day)] ?? "";
+  return `${MONTH_LABEL[line.month] ?? ""} ${line.day}`;
+}
+
 function Messages({
   state,
   muted,
-  accent,
-  card,
   onThread,
 }: {
   state: StoryState;
   muted: string;
-  accent: string;
-  card: CSSProperties;
   onThread: (id: string) => void;
 }) {
   const mail = listMail(state);
+  const people = [...state.met].sort((a, b) => {
+    const diff = messageRank(state, b) - messageRank(state, a);
+    if (diff !== 0) return diff;
+    return (PEOPLE[a as keyof typeof PEOPLE]?.name ?? a).localeCompare(PEOPLE[b as keyof typeof PEOPLE]?.name ?? b);
+  });
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-      {state.met.map((id) => {
+    <div style={{ display: "flex", flexDirection: "column" }}>
+      {people.map((id) => {
         const person = PEOPLE[id as keyof typeof PEOPLE];
         if (!person) return null;
         const lines = state.chat[id] ?? [];
-        const preview = lines.length ? lines[lines.length - 1].text : "No messages yet";
-        const unread = mail.some((item) => item.who === id && !state.inbox[item.id]?.read);
+        const typing = state.outbox.some((item) => item.who === id);
+        const last = lines.at(-1);
+        const preview = typing ? "typing..." : last ? fill(last.text, state.player) : "No messages yet";
+        const seen = state.chatSeen[id];
+        const unread = typing || mail.some((item) => item.who === id && !state.inbox[item.id]?.read) || (typeof seen === "number" && seen < lines.length);
         return (
-          <button key={id} type="button" onClick={() => onThread(id)} style={card}>
-            <span style={{ display: "flex", gap: 10, alignItems: "center" }}>
-              <Face id={id} />
-              <span>
-                <strong>{person.name}</strong>
-                {unread ? <span style={{ color: accent }}> · new</span> : null}
-                <span style={{ display: "block", color: muted, marginTop: 4 }}>{preview}</span>
-              </span>
+          <button
+            key={id}
+            type="button"
+            onClick={() => onThread(id)}
+            style={{ display: "flex", gap: 10, alignItems: "center", width: "100%", background: "none", border: "none", borderBottom: "1px solid rgba(128,128,128,0.28)", color: "inherit", font: "inherit", textAlign: "left", padding: "10px 2px", cursor: "pointer" }}
+          >
+            <span style={{ width: 10, height: 10, borderRadius: 5, background: unread ? "#0A84FF" : "transparent", flex: "0 0 auto" }} />
+            <Face id={id} initial={person.name.slice(0, 1)} />
+            <span style={{ flex: "1 1 auto", minWidth: 0 }}>
+              <strong style={{ display: "block" }}>{person.name}</strong>
+              <span style={{ display: "-webkit-box", WebkitLineClamp: 2, WebkitBoxOrient: "vertical", overflow: "hidden", color: muted, marginTop: 2 }}>{preview}</span>
             </span>
+            <span style={{ color: muted, fontSize: 13, flex: "0 0 auto" }}>{listWhen(state, last)} ›</span>
           </button>
         );
       })}
@@ -448,94 +520,165 @@ function Messages({
   );
 }
 
+function stampLabel(prev: ChatLine | undefined, line: ChatLine): string | null {
+  if (!line.month || !line.day || !line.slot) return null;
+  const face = CLOCK_FACE[line.slot];
+  if (!face) return null;
+  if (!prev?.month || !prev.day || !prev.slot || prev.month !== line.month || prev.day !== line.day) {
+    return `${MONTH_LABEL[line.month] ?? ""} ${line.day} at ${face}`;
+  }
+  if (prev.slot !== line.slot) return face;
+  return null;
+}
+
 function ThreadView({
-  dark,
   state,
+  look,
   threadId,
   onChange,
+  onBack,
 }: {
-  dark: boolean;
   state: StoryState;
+  look: PhoneLook;
   threadId: string;
   onChange: (next: StoryState) => void;
+  onBack: () => void;
 }) {
   const person = PEOPLE[threadId as keyof typeof PEOPLE];
   const lines = state.chat[threadId] ?? [];
   const mail = listMail(state);
-  const unread = mail.some((item) => item.who === threadId && !state.inbox[item.id]?.read);
-  const animateFrom = unread ? lines.reduce((at, line, index) => (line.from === "you" ? index + 1 : at), 0) : lines.length;
   const [shown, setShown] = useState(lines.length);
-  const [phase, setPhase] = useState<"type" | "text" | "done">("done");
+  const [typing, setTyping] = useState(false);
+  const [picker, setPicker] = useState(false);
+  const [held, setHeld] = useState<string | null>(null);
+  const scroller = useRef<HTMLDivElement>(null);
+  const size = look.text === "small" ? 15 : look.text === "large" ? 20 : 17;
   useEffect(() => {
-    if (unread && animateFrom < lines.length) {
-      setShown(animateFrom);
-      setPhase("type");
-    } else {
-      setShown(lines.length);
-      setPhase("done");
-    }
+    const startAt = typeof state.chatSeen[threadId] === "number" ? state.chatSeen[threadId] : lines.length;
+    setShown(Math.min(startAt, lines.length));
+    setTyping(false);
+    setPicker(false);
   }, [threadId]);
   useEffect(() => {
-    if (phase !== "type") return;
-    const t = window.setTimeout(() => setPhase("text"), 450);
-    return () => window.clearTimeout(t);
-  }, [phase, shown]);
+    if (shown >= lines.length) {
+      setTyping(false);
+      return;
+    }
+    const next = lines[shown];
+    if (!next || next.from === "you") {
+      setShown((n) => n + 1);
+      return;
+    }
+    setTyping(true);
+    const timer = window.setTimeout(() => {
+      setShown((n) => n + 1);
+      setTyping(false);
+    }, 680);
+    return () => window.clearTimeout(timer);
+  }, [shown, lines, threadId]);
   useEffect(() => {
-    if (phase !== "done") return;
-    onChange(readPerson(state, threadId));
-  }, [phase, threadId]);
+    const node = scroller.current;
+    if (node) node.scrollTop = node.scrollHeight;
+  }, [shown, typing, picker]);
+  useEffect(() => {
+    if (typing || shown < lines.length) return;
+    const seen = state.chatSeen[threadId];
+    const unread = mail.some((item) => item.who === threadId && !state.inbox[item.id]?.read);
+    if (seen === lines.length && !unread) return;
+    onChange({ ...readPerson(state, threadId), chatSeen: { ...state.chatSeen, [threadId]: lines.length } });
+  }, [shown, typing, lines.length, threadId]);
   if (!person) return null;
   const open = [...mail].reverse().find((item) => item.who === threadId && item.replies?.length && !state.inbox[item.id]?.replyId);
   const replies = open?.replies?.filter((item) => !state.flags[`usedChoice:${open.id}:${item.id}`]) ?? [];
   const topics = textedToday(state, threadId) ? [] : topicsFor(threadId as keyof typeof PEOPLE, state.bonds[threadId] ?? startBond(), state.flags);
-  const live = lines[shown];
+  const visible = lines.slice(0, shown);
+  const send = (next: StoryState) => {
+    setPicker(false);
+    onChange(next);
+  };
   return (
-    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-      {lines.length === 0 ? <p style={{ color: mutedFrom(dark) }}>No messages yet. You can start one.</p> : null}
-      {lines.slice(0, shown).map((line) => (
-        <Bubble key={line.id} dark={dark} mine={line.from === "you"} text={fill(line.text, state.player)} />
-      ))}
-      {phase === "type" && live?.from === "them" ? <Bubble dark={dark} mine={false} text="···" /> : null}
-      {phase === "text" && live ? (
-        <Bubble dark={dark} mine={live.from === "you"} text="">
-          <Typewriter
-            text={fill(live.text, state.player)}
-            skip={0}
-            onDone={() => {
-              const next = shown + 1;
-              setShown(next);
-              setPhase(next < lines.length ? "type" : "done");
-            }}
-          />
-        </Bubble>
-      ) : null}
-      {phase === "done" ? (
-        <>
+    <div style={{ display: "flex", flexDirection: "column", minHeight: 0, flex: 1, color: "#fff" }}>
+      <div style={{ position: "relative", flex: "0 0 auto", padding: "4px 10px 8px" }}>
+        <button type="button" aria-label="Back to messages" onClick={onBack} style={{ position: "absolute", left: 8, top: 4, width: 36, height: 36, borderRadius: 18, border: "none", background: "rgba(255,255,255,0.16)", color: "#fff", fontSize: 22, cursor: "pointer" }}>
+          ‹
+        </button>
+        <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+          <Face id={threadId} size={64} initial={person.name.slice(0, 1)} />
+          <span style={{ marginTop: 6, background: "rgba(255,255,255,0.14)", borderRadius: 12, padding: "3px 10px", fontSize: 13 }}>{person.name}</span>
+        </div>
+      </div>
+      <div ref={scroller} style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 12px" }}>
+        {visible.length === 0 && !typing ? <p style={{ color: "#8E8E93", textAlign: "center" }}>No messages yet.</p> : null}
+        {visible.map((line, index) => {
+          const label = stampLabel(visible[index - 1], line);
+          const mine = line.from === "you";
+          return (
+            <div key={line.id} style={{ display: "flex", flexDirection: "column", alignItems: mine ? "flex-end" : "flex-start" }}>
+              {label ? <span style={{ alignSelf: "center", color: "#8E8E93", fontSize: 12, margin: "8px 0" }}>{label}</span> : null}
+              <div
+                onContextMenu={(event) => {
+                  if (!line.image) return;
+                  event.preventDefault();
+                  onChange(saveMessagePhoto(state, threadId, line.id));
+                  setHeld(line.id);
+                }}
+                style={{
+                  maxWidth: "78%",
+                  padding: "8px 12px",
+                  borderRadius: 18,
+                  fontSize: size,
+                  lineHeight: 1.35,
+                  background: mine ? BUBBLE[look.bubble] : "#3A3A3C",
+                  color: "#fff",
+                }}
+              >
+                {line.image ? <img src={line.image} alt="" style={{ display: "block", width: 180, maxWidth: "100%", borderRadius: 12, marginBottom: line.text ? 6 : 0 }} /> : null}
+                {line.text ? fill(line.text, state.player) : null}
+                {line.image ? (
+                  <button type="button" onClick={() => { onChange(saveMessagePhoto(state, threadId, line.id)); setHeld(line.id); }} style={{ display: "block", marginTop: 6, background: "none", border: "none", color: "#D0D0D0", font: "inherit", fontSize: 12, padding: 0, cursor: "pointer" }}>
+                    {held === line.id || state.photos.some((photo) => photo.id === `msg:${line.id}`) ? "Saved" : "Save to Photos"}
+                  </button>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
+        {typing ? (
+          <div style={{ alignSelf: "flex-start", background: "#3A3A3C", borderRadius: 18, padding: "10px 14px" }}>
+            <TypingDots />
+          </div>
+        ) : null}
+      </div>
+      {picker ? (
+        <div style={{ flex: "0 0 auto", maxHeight: 180, overflowY: "auto", padding: "0 10px 8px", display: "flex", flexDirection: "column", gap: 6 }}>
           {replies.map((item) => (
-            <button
-              key={item.id}
-              type="button"
-              onClick={() => onChange(replyToThread(readPerson(state, threadId), open!.id, item.id))}
-              style={sceneChoice(dark)}
-            >
+            <button key={item.id} type="button" onClick={() => send(replyToThread(readPerson(state, threadId), open!.id, item.id))} style={sceneChoice(false)}>
               {withTone(item.label, item)}
             </button>
           ))}
           {topics.map((topic) => (
-            <button key={topic.id} type="button" onClick={() => onChange(startText(state, threadId, topic.id))} style={sceneChoice(dark)}>
+            <button key={topic.id} type="button" onClick={() => send(startText(state, threadId, topic.id))} style={sceneChoice(false)}>
               {withTone(topic.label, topic)}
             </button>
           ))}
           {!textedToday(state, threadId) && topics.length === 0 ? (
             <>
-              <p style={{ margin: 0, color: mutedFrom(dark) }}>Nothing new to say today.</p>
-              <button type="button" onClick={() => onChange(startText(state, threadId, SMALL_TALK.id))} style={sceneChoice(dark)}>
+              <p style={{ margin: 0, color: "#8E8E93" }}>Nothing new to say today.</p>
+              <button type="button" onClick={() => send(startText(state, threadId, SMALL_TALK.id))} style={sceneChoice(false)}>
                 {SMALL_TALK.label}
               </button>
             </>
           ) : null}
-        </>
+        </div>
       ) : null}
+      <div style={{ flex: "0 0 auto", display: "flex", gap: 8, alignItems: "center", padding: "8px 10px 12px" }}>
+        <button type="button" aria-label="Reply choices" onClick={() => setPicker((openNow) => !openNow)} style={{ width: 34, height: 34, borderRadius: 17, border: "none", background: "#3A3A3C", color: "#fff", fontSize: 22, cursor: "pointer" }}>
+          +
+        </button>
+        <button type="button" onClick={() => setPicker(true)} style={{ flex: 1, borderRadius: 18, border: "1px solid #3A3A3C", background: "#1C1C1E", color: "#8E8E93", textAlign: "left", padding: "8px 12px", font: "inherit", cursor: "pointer" }}>
+          Text message
+        </button>
+      </div>
     </div>
   );
 }
@@ -552,14 +695,14 @@ const PORTRAIT_BG: Record<string, string | undefined> = {
   saoirse: asset("art/backgrounds/bg_lantern.webp"),
 };
 
-function Face({ id, size = 44 }: { id: string; size?: number }) {
+function Face({ id, size = 44, initial }: { id: string; size?: number; initial?: string }) {
   const art = id === "marlowe" || id === "wren" || id === "saoirse" || id === "vera" || id === "lucia" ? closeArt(id, "neutral") : null;
   const bg = PORTRAIT_BG[id];
   const wide = size >= 80 ? size * 1.15 : size * 1.65;
   if (!art) {
     return (
-      <span aria-hidden="true" style={{ width: size, height: size, borderRadius: size / 2, background: "linear-gradient(160deg, #E7D3C0, #6B4226)", color: "#fff", display: "grid", placeItems: "center", flex: "0 0 auto" }}>
-        <PersonGlyph />
+      <span aria-hidden="true" style={{ width: size, height: size, borderRadius: size / 2, background: "#8E8E93", color: "#fff", display: "grid", placeItems: "center", flex: "0 0 auto", fontWeight: 700, fontSize: size * 0.42 }}>
+        {initial ?? <PersonGlyph />}
       </span>
     );
   }
@@ -630,6 +773,22 @@ function AppGlyph({ name }: { name: string }) {
       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
         <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
         <path d="M4 9h16M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (name === "photos") {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4" y="6" width="16" height="12" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
+  if (name === "settings") {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <circle cx="12" cy="12" r="3" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M12 3v2M12 19v2M3 12h2M19 12h2M5.6 5.6l1.4 1.4M17 17l1.4 1.4M18.4 5.6 17 7M7 17l-1.4 1.4" stroke="currentColor" strokeWidth="1.6" />
       </svg>
     );
   }
@@ -832,6 +991,126 @@ function CalendarApp({ state, muted, card }: { dark: boolean; state: StoryState;
         ))}
         {empty ? <span style={{ display: "block", color: muted, marginTop: 6 }}>Nothing on this day.</span> : null}
       </div>
+    </div>
+  );
+}
+
+function wallpaperFor(look: PhoneLook, dark: boolean): string {
+  if (look.wallpaper === "harbor") return "linear-gradient(165deg, #6FA8C9, #F4E4C4 55%, #E7B48A)";
+  if (look.wallpaper === "dusk") return "linear-gradient(165deg, #241E40, #6A4A6A 48%, #C47A6A)";
+  if (look.wallpaper === "linen") return "linear-gradient(180deg, #F7F1E8, #E4D0BC)";
+  return dark
+    ? "radial-gradient(circle at 20% 8%, rgba(255,255,255,0.18), transparent 42%), linear-gradient(165deg, #1A3A4A, #3A261C 72%)"
+    : "radial-gradient(circle at 18% 10%, rgba(255,255,255,0.75), transparent 36%), linear-gradient(165deg, #8ECAE6, #F4E4C4 50%, #E39B78)";
+}
+
+function TypingDots() {
+  return (
+    <span aria-label="typing" style={{ display: "inline-flex", gap: 4 }}>
+      {[0, 1, 2].map((dot) => (
+        <span key={dot} style={{ width: 7, height: 7, borderRadius: 7, background: "#C7C7CC", animation: "cozy-type 1.1s infinite", animationDelay: `${dot * 0.15}s` }} />
+      ))}
+    </span>
+  );
+}
+
+function PhotosApp({ state, muted, onChange }: { state: StoryState; muted: string; onChange: (next: StoryState) => void }) {
+  const [open, setOpen] = useState<string | null>(null);
+  const [note, setNote] = useState<string | null>(null);
+  const photo = state.photos.find((item) => item.id === open);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
+      <button
+        type="button"
+        onClick={() => {
+          const next = takePhoto(state);
+          if (next === state) setNote("Nothing to photograph here.");
+          else {
+            setNote(null);
+            onChange(next);
+          }
+        }}
+        style={sceneChoice(false)}
+      >
+        Take photo
+      </button>
+      {note ? <p style={{ margin: 0, color: muted }}>{note}</p> : null}
+      {state.photos.length === 0 ? <p style={{ color: muted }}>No photos yet.</p> : null}
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
+        {state.photos.map((item) => (
+          <button key={item.id} type="button" onClick={() => setOpen(item.id)} style={{ padding: 0, border: "none", background: "#111", aspectRatio: "1", cursor: "pointer", position: "relative" }}>
+            <img src={item.src} alt={item.alt} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </button>
+        ))}
+      </div>
+      {photo ? (
+        <button type="button" onClick={() => setOpen(null)} aria-label="Close photo" style={{ position: "fixed", inset: 0, zIndex: 50, border: "none", background: "#000", padding: 24, cursor: "pointer" }}>
+          <img src={photo.src} alt={photo.alt} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
+          {photo.sprite ? <img src={photo.sprite} alt="" style={{ position: "absolute", left: "50%", bottom: 24, transform: "translateX(-50%)", height: "46%", width: "auto" }} /> : null}
+        </button>
+      ) : null}
+    </div>
+  );
+}
+
+function SettingsApp({
+  state,
+  look,
+  muted,
+  onChange,
+}: {
+  state: StoryState;
+  look: PhoneLook;
+  muted: string;
+  onChange: (next: StoryState) => void;
+}) {
+  const row = (label: string, key: keyof PhoneLook, options: { id: string; label: string }[]) => (
+    <div key={key} style={{ display: "flex", flexDirection: "column", gap: 6 }}>
+      <strong>{label}</strong>
+      <div style={{ display: "flex", flexWrap: "wrap", gap: 6 }}>
+        {options.map((option) => {
+          const on = look[key] === option.id;
+          return (
+            <button
+              key={option.id}
+              type="button"
+              aria-pressed={on}
+              onClick={() => onChange(setPhoneLook(state, { [key]: option.id } as Partial<PhoneLook>))}
+              style={{ borderRadius: 14, border: on ? "2px solid currentColor" : "1px solid rgba(128,128,128,0.4)", background: on ? "rgba(196,122,58,0.18)" : "transparent", color: "inherit", font: "inherit", padding: "6px 10px", cursor: "pointer" }}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+      <span style={{ color: muted, fontSize: 12 }}>{key === "text" ? "Text size changes the message bubbles." : ""}</span>
+    </div>
+  );
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 16, marginTop: 8 }}>
+      {row("Wallpaper", "wallpaper", [
+        { id: "gradient", label: "Gradient" },
+        { id: "harbor", label: "Harbor" },
+        { id: "dusk", label: "Dusk" },
+        { id: "linen", label: "Linen" },
+      ])}
+      {row("Bubble color", "bubble", [
+        { id: "blue", label: "Blue" },
+        { id: "green", label: "Green" },
+        { id: "amber", label: "Amber" },
+        { id: "rose", label: "Rose" },
+      ])}
+      {row("Accent", "accent", [
+        { id: "amber", label: "Amber" },
+        { id: "blue", label: "Blue" },
+        { id: "green", label: "Green" },
+        { id: "rose", label: "Rose" },
+      ])}
+      {row("Text size", "text", [
+        { id: "small", label: "Small" },
+        { id: "regular", label: "Regular" },
+        { id: "large", label: "Large" },
+      ])}
     </div>
   );
 }
