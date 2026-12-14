@@ -4,7 +4,7 @@ import type { Bond, PersonId } from "../types";
  * Relationship rules.
  * Friendship: Acquaintance, Friend, Close Friend, Best Friend.
  * Romance, only after a choice with `flirt: true`: Flirty, Exclusive, Dating, Lover, Soulmate.
- * Dana and Ellis stay on the friendship track. A flirt choice does nothing to their track.
+ * Dana, Ellis, and Mom stay on the friendship track. A flirt choice does nothing to their track.
  * Each status has levels 1–5. `POINTS_PER_LEVEL` points fill the current level.
  * Filling level 5 moves to the next status at level 1.
  * A later story moment can set `flags["official:<id>"]` and the label becomes Girlfriend.
@@ -29,7 +29,7 @@ export const ROMANCE_TRACK = [
 
 export const OFFICIAL_LABEL = "Girlfriend";
 
-export const ROMANCEABLE: PersonId[] = ["marlowe", "wren", "saoirse"];
+export const ROMANCEABLE: PersonId[] = ["marlowe", "wren", "saoirse", "vera", "lucia"];
 
 export function officialFlag(id: string): string {
   return `official:${id}`;

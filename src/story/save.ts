@@ -6,7 +6,7 @@ import { THREADS } from "./data/threads";
 import { workEventById } from "./data/work";
 import { MONTH_DAYS, migrateSlot } from "./time";
 import { outingById } from "./data/outings";
-import type { Bond, DateProgress, InboxEntry, Meeting, OutingProgress, Player, StoryState, TimeSlot } from "./types";
+import type { Bond, ChatLine, DateProgress, InboxEntry, Meeting, OutingProgress, Player, StoryState, TimeSlot } from "./types";
 
 /** Kept apart from the chapter save (`cozy-cup-cafe.v1`). */
 export const STORY_STORAGE_KEY = "cozy-cup-cafe.story.v1";
@@ -23,7 +23,7 @@ const PRONOUNS = new Set(["she", "he", "they", "custom"]);
 const SCREENS = new Set(["bedroom", "map", "scene", "shift", "meeting", "outing", "date", "ending"]);
 const STARTERS = ["marlowe", "ellis", "dana", "mom"] as const;
 const PLACES = new Set(LOCATIONS.map((l) => l.id));
-const PEOPLE = new Set(["marlowe", "wren", "saoirse", "ellis", "dana", "mom"]);
+const PEOPLE = new Set(["marlowe", "wren", "saoirse", "ellis", "dana", "mom", "vera", "lucia"]);
 const MONTHS = new Set([9, 10, 11, 12]);
 
 function asPlayer(v: unknown): Player | null {
@@ -101,6 +101,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
     outing?: OutingProgress;
     date?: DateProgress;
     inventory?: string[];
+    chat?: Record<string, ChatLine[]>;
   };
   if (s.v !== 1 && s.v !== 2) return null;
   const player = asPlayer(s.player);
@@ -153,7 +154,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
   let meeting: Meeting | undefined;
   if (screen === "meeting") {
     const rawMeeting = s.meeting;
-    const who = rawMeeting?.who === "wren" || rawMeeting?.who === "saoirse" ? rawMeeting.who : undefined;
+    const who = rawMeeting?.who === "wren" || rawMeeting?.who === "saoirse" || rawMeeting?.who === "vera" || rawMeeting?.who === "lucia" ? rawMeeting.who : undefined;
     const beats = who ? meetingBeats(who, placeId).length : 0;
     const beat = rawMeeting && typeof rawMeeting.beat === "number" ? Math.floor(rawMeeting.beat) : -1;
     if (!who || !placeId || beat < 0 || beat >= beats) {
@@ -230,6 +231,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
     rentHistory,
     bonds,
     inventory,
+    chat: cleanChat(s.chat),
     screen,
     placeId: screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" ? placeId ?? (screen === "date" ? "orchard" : "cafe") : undefined,
     shift: screen === "shift" ? shift : undefined,
@@ -237,6 +239,19 @@ export function sanitizeState(raw: unknown): StoryState | null {
     outing: screen === "outing" ? outing : undefined,
     date: screen === "date" ? date : undefined,
   };
+}
+
+function cleanChat(raw: unknown): StoryState["chat"] {
+  const chat: StoryState["chat"] = {};
+  if (!raw || typeof raw !== "object" || Array.isArray(raw)) return chat;
+  for (const [who, lines] of Object.entries(raw as Record<string, ChatLine[]>)) {
+    if (!PEOPLE.has(who) || !Array.isArray(lines)) continue;
+    chat[who] = lines
+      .filter((line) => line && (line.from === "them" || line.from === "you") && typeof line.text === "string" && typeof line.id === "string")
+      .slice(0, 200)
+      .map((line) => ({ id: line.id.slice(0, 80), from: line.from, text: line.text.slice(0, 400) }));
+  }
+  return chat;
 }
 
 function migrateBonds(raw: unknown, met: string[]): StoryState["bonds"] {

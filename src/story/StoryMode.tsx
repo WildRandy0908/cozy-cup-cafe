@@ -41,7 +41,9 @@ import {
   readThread,
   shiftNow,
   SHIFT_BLOCK,
+  readPerson,
   shiftDue,
+  syncChat,
   shiftPay,
   sleep,
   startShift,
@@ -159,7 +161,7 @@ export default function StoryMode({ onExit }: { onExit: () => void }) {
   );
 
   const play = (next: StoryState) => {
-    setState(next);
+    setState(syncChat(next));
     setMode("play");
     setFileTick((n) => n + 1);
   };
@@ -176,7 +178,7 @@ export default function StoryMode({ onExit }: { onExit: () => void }) {
 
   if (mode === "play" && state) {
     const update = (fn: (current: StoryState) => StoryState) => {
-      setState((prev) => (prev ? fn(prev) : prev));
+      setState((prev) => (prev ? syncChat(fn(prev)) : prev));
     };
     return (
       <PlayScreen
@@ -429,14 +431,19 @@ function PlayScreen({
   };
 
   const openThread = (id: string) => {
-    update((current) => readThread(current, id));
+    update((current) => readPerson(current, id));
     setThreadId(id);
     setPhoneApp("thread");
   };
+  useEffect(() => {
+    if (note !== SHIFT_BLOCK) return;
+    const t = setTimeout(() => setNote(null), 3000);
+    return () => clearTimeout(t);
+  }, [note]);
 
   const view =
     state.screen === "map" ? (
-      <CityMap colors={colors} dark={dark} state={state} unread={unread} update={update} onMenu={() => setMenu(true)} onPhone={openPhone} />
+      <CityMap colors={colors} dark={dark} state={state} unread={unread} update={update} onMenu={() => setMenu(true)} onPhone={openPhone} onBlocked={() => setNote(SHIFT_BLOCK)} />
     ) : state.screen === "bedroom" ? (
       <Bedroom
         dark={dark}
@@ -475,9 +482,9 @@ function PlayScreen({
     <>
       {view}
       {note ? (
-        <p role="status" style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 30, margin: 0, background: "rgba(42,26,16,0.92)", color: "#FFF6EA", borderRadius: 12, padding: "12px 14px" }}>
+        <button type="button" onClick={() => setNote(null)} style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 30, margin: 0, background: "rgba(42,26,16,0.92)", color: "#FFF6EA", borderRadius: 12, padding: "12px 14px", border: "none", font: "inherit", textAlign: "left", cursor: "pointer" }}>
           {note}
-        </p>
+        </button>
       ) : null}
       {dawn ? (
         <div style={{ position: "fixed", inset: 0, zIndex: 60, background: "#000", color: "#F6EBD9", display: "grid", placeItems: "center", animation: "story-dawn 1.7s ease forwards" }}>
@@ -597,9 +604,6 @@ function Bedroom({
       <button type="button" onClick={onMap} style={sceneChoice(dark)}>
         Go out
       </button>
-      <button type="button" onClick={onPhone} style={sceneChoice(dark)}>
-        Phone{unread ? ` · ${unread} new` : ""}
-      </button>
     </SceneStage>
   );
 }
@@ -612,6 +616,7 @@ function CityMap({
   update,
   onMenu,
   onPhone,
+  onBlocked,
 }: {
   colors: Colors;
   dark: boolean;
@@ -620,6 +625,7 @@ function CityMap({
   update: (fn: (current: StoryState) => StoryState) => void;
   onMenu: () => void;
   onPhone: () => void;
+  onBlocked: () => void;
 }) {
   const [selected, setSelected] = useState<string | null>(null);
   const loc = locationById(selected ?? undefined);
@@ -637,51 +643,57 @@ function CityMap({
       overlay={
         <div style={{ position: "absolute", inset: 0, zIndex: 4, pointerEvents: "none" }}>
           <div
-            aria-hidden="true"
             style={{
               position: "absolute",
-              left: "4%",
-              right: "4%",
-              top: "16%",
-              height: "46%",
+              left: "7%",
+              right: "7%",
+              top: "12%",
+              height: "50%",
               borderRadius: 18,
-              background: "rgba(20, 10, 5, 0.42)",
+              background: "rgba(244, 232, 210, 0.92)",
+              border: "2px solid #6B4226",
+              boxShadow: "0 10px 24px rgba(20,10,5,0.28)",
+              pointerEvents: "auto",
+              overflow: "hidden",
             }}
-          />
-          {LOCATIONS.map((place) => {
-            const known = state.unlocked.includes(place.id);
-            const placeOpen = isOpen(place.id, state.month, state.day, state.slot);
-            const on = selected === place.id;
-            return (
-              <button
-                key={place.id}
-                type="button"
-                aria-pressed={on}
-                aria-label={`${place.name}. ${known ? "Known." : "Not visited yet."} ${placeOpen ? "Open." : "Closed."}`}
-                onClick={() => setSelected(place.id)}
-                style={{
-                  position: "absolute",
-                  left: `${place.x}%`,
-                  top: `${18 + place.y * 0.4}%`,
-                  transform: "translate(-50%, -50%)",
-                  pointerEvents: "auto",
-                  minHeight: 36,
-                  padding: "4px 8px",
-                  borderRadius: 999,
-                  border: `2px solid ${on ? "#E0A868" : "rgba(255,246,234,0.85)"}`,
-                  background: known ? "rgba(42, 26, 16, 0.88)" : "rgba(20, 10, 5, 0.55)",
-                  color: "#FFF6EA",
-                  font: "inherit",
-                  fontSize: 13,
-                  fontWeight: 600,
-                  cursor: "pointer",
-                  textShadow: "0 1px 2px rgba(0,0,0,0.6)",
-                }}
-              >
-                {known ? "●" : "○"} {place.pin}
-              </button>
-            );
-          })}
+          >
+            <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
+              <path d="M8 78 H92 M18 18 V82 M50 12 V88 M78 22 V80 M12 48 H90 M22 28 H70" fill="none" stroke="#C4A574" strokeWidth="3" strokeLinecap="round" />
+              <circle cx="22" cy="70" r="6" fill="#9BB8C9" opacity="0.7" />
+            </svg>
+            {LOCATIONS.map((place) => {
+              const known = state.unlocked.includes(place.id);
+              const on = selected === place.id;
+              return (
+                <button
+                  key={place.id}
+                  type="button"
+                  aria-pressed={on}
+                  aria-label={known ? place.name : "Unknown place"}
+                  onClick={() => setSelected(place.id)}
+                  style={{
+                    position: "absolute",
+                    left: `${place.x}%`,
+                    top: `${place.y}%`,
+                    transform: "translate(-50%, -50%)",
+                    minWidth: 36,
+                    minHeight: 36,
+                    padding: "4px 8px",
+                    borderRadius: 12,
+                    border: `2px solid ${on ? "#A8653A" : known ? "#6B4226" : "#B7A48F"}`,
+                    background: known ? "#FFF9F0" : "#E4D8C8",
+                    color: known ? "#3A2A22" : "#8A7768",
+                    font: "inherit",
+                    fontSize: 12,
+                    fontWeight: 700,
+                    cursor: "pointer",
+                  }}
+                >
+                  {known ? place.pin : "?"}
+                </button>
+              );
+            })}
+          </div>
         </div>
       }
     >
@@ -691,9 +703,8 @@ function CityMap({
           <strong>{loc.name}</strong>
           <p style={{ margin: 0 }}>{loc.hoursNote}</p>
           <p style={{ margin: 0 }}>{open ? "Open right now." : "Closed right now."}</p>
-          {due && loc.id !== "cafe" ? <p style={{ margin: 0 }}>{SHIFT_BLOCK}</p> : null}
-          {loc.id === "home" && !due ? (
-            <button type="button" onClick={() => update((s) => openPlace(s, "home"))} style={scenePrimary(dark)}>
+          {loc.id === "home" ? (
+            <button type="button" onClick={() => (due ? onBlocked() : update((s) => openPlace(s, "home")))} style={scenePrimary(dark)}>
               Go home
             </button>
           ) : null}
@@ -702,8 +713,13 @@ function CityMap({
               {shift.slot === "earlyMorning" ? "Work the opening shift" : "Work the evening shift"}
             </button>
           ) : null}
-          {loc.id !== "home" && !due ? (
-            <button type="button" disabled={!open} onClick={() => update((s) => openPlace(s, loc.id))} style={sceneChoice(dark)}>
+          {loc.id !== "home" && !(due && loc.id === "cafe") ? (
+            <button
+              type="button"
+              disabled={!open}
+              onClick={() => (due ? onBlocked() : update((s) => openPlace(s, loc.id)))}
+              style={sceneChoice(dark)}
+            >
               {open ? `Stop in · uses this ${SLOT_LABEL[state.slot].toLowerCase()}` : "Closed"}
             </button>
           ) : null}
@@ -960,7 +976,7 @@ function MeetingView({
   if (!beat) return null;
   const loc = locationById(state.placeId ?? "cafe");
   const layers = loc ? sceneLayers(loc.scene) : undefined;
-  const name = meeting.who === "wren" ? "Wren" : "Saoirse";
+  const name = meeting.who === "wren" ? "Wren" : meeting.who === "vera" ? "Vera" : meeting.who === "lucia" ? "Lucia" : "Saoirse";
   const c = sceneColors(dark);
   return (
     <SceneStage
@@ -1143,7 +1159,7 @@ function Ending({ dark, state, onExit }: { dark: boolean; state: StoryState; onE
   );
 }
 
-type ScriptLine = { text: string; who?: "marlowe" | "wren" | "saoirse"; expr?: "neutral" | "happy" | "awkward"; name?: string };
+type ScriptLine = { text: string; who?: "marlowe" | "wren" | "saoirse" | "vera" | "lucia"; expr?: "neutral" | "happy" | "awkward"; name?: string };
 
 function Script({ dark, lines }: { dark: boolean; lines: ScriptLine[] }) {
   const [done, setDone] = useState(0);

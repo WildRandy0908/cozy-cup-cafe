@@ -7,6 +7,7 @@ import { calendarMail, type MailItem } from "./data/mail";
 import { marloweMail, marloweShiftVoice } from "./data/marlowe";
 import { meetingBeats } from "./data/meetings";
 import { momMail } from "./data/mom";
+import { topicsFor } from "./data/topics";
 import { outingById, outingsFor } from "./data/outings";
 import { DROP_INS } from "./data/people";
 import { RENT } from "./data/rent";
@@ -36,6 +37,7 @@ export function freshState(player: Player): StoryState {
     rentHistory: [],
     bonds: { marlowe: startBond(), ellis: startBond(), dana: startBond(), mom: startBond() },
     inventory: [],
+    chat: {},
     screen: "bedroom",
   };
 }
@@ -106,8 +108,12 @@ function slotKey(state: Pick<StoryState, "month" | "day" | "slot">): string {
   return `${state.month}-${state.day}-${state.slot}`;
 }
 
-function unmetVisitor(state: StoryState, where: string): "wren" | "saoirse" | undefined {
+function unmetVisitor(state: StoryState, where: string): "wren" | "saoirse" | "vera" | "lucia" | undefined {
   return dropInsNow(where, state).find((drop) => !state.met.includes(drop.who))?.who;
+}
+
+function onRomance(state: StoryState, who: string | undefined): boolean {
+  return !!who && state.bonds[who]?.track === "romance";
 }
 
 export function grant(state: StoryState, who: string, delta: number, flirt?: boolean): StoryState {
@@ -162,12 +168,13 @@ export function dateReady(state: StoryState, place: string): DateWho | null {
 
 function rollOuting(state: StoryState, place: string) {
   const pool = outingsFor(place).filter((event) => {
+    if (event.romance && !onRomance(state, event.requires)) return false;
     if (!event.requires) return true;
     if (!state.met.includes(event.requires)) return false;
     if (state.flags[`metSlot:${event.requires}`] === slotKey(state)) return false;
     return dropInsNow(place, state).some((drop) => drop.who === event.requires);
   });
-  const list = pool.length > 0 ? pool : outingsFor(place).filter((event) => !event.requires);
+  const list = pool.length > 0 ? pool : outingsFor(place).filter((event) => !event.requires && !event.romance);
   if (list.length === 0) return undefined;
   const n = dayIndex(state.month, state.day) * 5 + ["earlyMorning", "morning", "noon", "afternoon", "evening", "night"].indexOf(state.slot);
   return list[Math.abs(n) % list.length];
@@ -177,11 +184,7 @@ export function openPlace(state: StoryState, id: string): StoryState {
   if (shiftDue(state)) return state;
   const loc = locationById(id);
   if (!loc || !isOpen(id, state.month, state.day, state.slot)) return state;
-  if (loc.id === "home") {
-    const event = rollOuting(state, "home");
-    if (event) return { ...state, screen: "outing", placeId: "home", outing: { id: event.id }, shift: undefined, meeting: undefined };
-    return { ...state, screen: "bedroom", placeId: "home", shift: undefined, meeting: undefined };
-  }
+  if (loc.id === "home") return { ...state, screen: "bedroom", placeId: "home", shift: undefined, meeting: undefined, outing: undefined };
   const unlocked = state.unlocked.includes(id) ? state.unlocked : [...state.unlocked, id];
   const visitor = unmetVisitor(state, id);
   if (visitor) {
@@ -261,7 +264,7 @@ export function finishDate(state: StoryState): StoryState {
 }
 
 export type VisiblePerson = {
-  id: "marlowe" | "wren" | "saoirse";
+  id: "marlowe" | "wren" | "saoirse" | "vera" | "lucia";
   name: string;
   line: string;
   expr: "neutral" | "happy" | "awkward";
@@ -287,7 +290,7 @@ export function peopleVisible(state: StoryState, where: string): VisiblePerson[]
   for (const drop of dropInsNow(where, state)) {
     out.push({
       id: drop.who,
-      name: drop.who === "wren" ? "Wren" : "Saoirse",
+      name: drop.who === "wren" ? "Wren" : drop.who === "saoirse" ? "Saoirse" : drop.who === "vera" ? "Vera" : "Lucia",
       kind: drop.role === "customer" ? "customer" : "out",
       expr: drop.expr,
       line: fill(drop.line, state.player),
@@ -305,13 +308,14 @@ export function finishScene(state: StoryState): StoryState {
 
 function rollWorkEvent(state: StoryState, shift: ShiftDef) {
   const pool = WORK_EVENTS.filter((event) => {
+    if (event.romance && !onRomance(state, event.requires)) return false;
     if (!event.requires) return true;
     if (event.requires === "marlowe") return shift.coworkerId === "marlowe";
     if (!state.met.includes(event.requires)) return false;
     if (state.flags[`metSlot:${event.requires}`] === slotKey(state)) return false;
     return dropInsNow("cafe", state).some((drop) => drop.who === event.requires);
   });
-  const list = pool.length > 0 ? pool : WORK_EVENTS.filter((event) => !event.requires);
+  const list = pool.length > 0 ? pool : WORK_EVENTS.filter((event) => !event.requires && !event.romance);
   const n = dayIndex(state.month, state.day) * 13 + (state.slot === "evening" ? 5 : 1);
   return list[n % list.length];
 }
@@ -515,7 +519,66 @@ export function listMail(state: StoryState): MailItem[] {
 }
 
 export function unreadCount(state: StoryState): number {
-  return listMail(state).filter((item) => !state.inbox[item.id]?.read).length;
+  const people = new Set(listMail(state).filter((item) => !state.inbox[item.id]?.read).map((item) => item.who));
+  return people.size;
+}
+
+export function syncChat(state: StoryState): StoryState {
+  const chat: StoryState["chat"] = { ...(state.chat ?? {}) };
+  let changed = false;
+  for (const mail of listMail(state)) {
+    const rows = chat[mail.who] ? [...chat[mail.who]] : [];
+    const have = new Set(rows.map((row) => row.id));
+    mail.lines.forEach((text, index) => {
+      const id = `${mail.id}:t${index}`;
+      if (have.has(id)) return;
+      rows.push({ id, from: "them", text });
+      have.add(id);
+      changed = true;
+    });
+    const replyId = state.inbox[mail.id]?.replyId;
+    const reply = replyId ? mail.replies?.find((item) => item.id === replyId) : undefined;
+    if (reply && !have.has(`${mail.id}:you`)) {
+      rows.push({ id: `${mail.id}:you`, from: "you", text: reply.text });
+      (mail.reactions?.[reply.id] ?? []).forEach((text, index) => {
+        rows.push({ id: `${mail.id}:r${index}`, from: "them", text });
+      });
+      changed = true;
+    }
+    if (changed) chat[mail.who] = rows;
+  }
+  return changed ? { ...state, chat } : state;
+}
+
+export function textedToday(state: StoryState, who: string): boolean {
+  return state.flags[`texted:${who}:${state.month}-${state.day}`] === true;
+}
+
+export function startText(state: StoryState, who: string, topicId: string): StoryState {
+  if (textedToday(state, who) || !state.met.includes(who)) return state;
+  const topic = topicsFor(who as PersonId, state.bonds[who] ?? startBond()).find((item) => item.id === topicId);
+  if (!topic) return state;
+  const granted = topic.delta || topic.flirt ? grant(state, who, topic.delta, topic.flirt) : state;
+  const rows = [...(granted.chat[who] ?? [])];
+  const base = `you:${who}:${state.month}-${state.day}:${topic.id}`;
+  rows.push({ id: `${base}:you`, from: "you", text: topic.you });
+  topic.them.forEach((text, index) => rows.push({ id: `${base}:t${index}`, from: "them", text }));
+  return {
+    ...granted,
+    chat: { ...granted.chat, [who]: rows },
+    flags: { ...granted.flags, [`texted:${who}:${state.month}-${state.day}`]: true },
+  };
+}
+
+export function readPerson(state: StoryState, who: string): StoryState {
+  const inbox = { ...state.inbox };
+  let changed = false;
+  for (const mail of listMail(state)) {
+    if (mail.who !== who || inbox[mail.id]?.read) continue;
+    inbox[mail.id] = { ...inbox[mail.id], read: true };
+    changed = true;
+  }
+  return changed ? { ...state, inbox } : state;
 }
 
 export function readThread(state: StoryState, threadId: string): StoryState {

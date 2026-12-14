@@ -37,6 +37,16 @@ export const PEOPLE: Record<PersonId, PersonDef> = {
     name: "Saoirse",
     phone: "Met in the city · plays at the Lantern Room",
   },
+  vera: {
+    id: "vera",
+    name: "Vera",
+    phone: "Met at the gym · trains a few people after her own sets",
+  },
+  lucia: {
+    id: "lucia",
+    name: "Lucia",
+    phone: "Met at the park · cooks, wears blue, has a kid at home",
+  },
 };
 
 export const DROP_INS: DropIn[] = [
@@ -89,5 +99,35 @@ export const DROP_INS: DropIn[] = [
     role: "out",
     expr: "happy",
     line: "You came. Good. Sit where I can find you after.",
+  },
+  {
+    id: "vera-gym-morning",
+    who: "vera",
+    where: "gym",
+    slots: ["earlyMorning", "morning"],
+    weekdays: ["mon", "tue", "wed", "thu", "fri", "sat"],
+    role: "out",
+    expr: "neutral",
+    line: "You're back. Rack's free if you want it. I'll tell you if your form goes somewhere it shouldn't.",
+  },
+  {
+    id: "vera-gym-evening",
+    who: "vera",
+    where: "gym",
+    slots: ["evening"],
+    weekdays: ["mon", "wed", "fri"],
+    role: "out",
+    expr: "happy",
+    line: "Evening crowd is quieter. I train two people after this. You can stay through the first one if you don't narrate.",
+  },
+  {
+    id: "lucia-park",
+    who: "lucia",
+    where: "park",
+    slots: ["morning", "afternoon"],
+    weekdays: ["tue", "thu", "sat"],
+    role: "out",
+    expr: "happy",
+    line: "Ciao. I took the blue bench. My kid is with my sister this hour, so I get the river to myself. Sit, if you want.",
   },
 ];
