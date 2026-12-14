@@ -3,10 +3,20 @@ import { closeArt, sceneChoice, sceneColors, scenePrimary } from "../game/scene"
 import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
-import { RENT, RENT_DUE_DAY } from "./data/rent";
+import { RENT } from "./data/rent";
 import { listMail, payRent, readThread, rentStatus, replyToThread, unreadCount } from "./logic";
+import { withTone } from "./marks";
 import { fill } from "./pronouns";
-import { formatWhen } from "./time";
+import { SLOT_LABEL, formatWhen } from "./time";
+
+const CLOCK: Record<string, string> = {
+  earlyMorning: "6:40",
+  morning: "9:15",
+  noon: "12:05",
+  afternoon: "3:20",
+  evening: "7:10",
+  night: "10:45",
+};
 import type { StoryState } from "./types";
 
 export function PhoneShell({
@@ -48,6 +58,12 @@ export function PhoneShell({
     width: "100%",
     cursor: "pointer",
   };
+  const unread = unreadCount(state);
+  const apps: { id: "messages" | "contacts" | "rent"; label: string; glyph: string; badge?: number }[] = [
+    { id: "messages", label: "Messages", glyph: "✉", badge: unread },
+    { id: "contacts", label: "Contacts", glyph: "☺", badge: 0 },
+    { id: "rent", label: "Rent", glyph: "$", badge: 0 },
+  ];
   return (
     <div
       role="dialog"
@@ -56,49 +72,82 @@ export function PhoneShell({
         position: "fixed",
         inset: 0,
         zIndex: 40,
-        background: page,
-        color: ink,
-        fontFamily: theme.font.family,
-        display: "flex",
-        flexDirection: "column",
-        padding:
-          "calc(10px + env(safe-area-inset-top)) 12px calc(12px + env(safe-area-inset-bottom))",
-        boxSizing: "border-box",
-        overflowY: "auto",
+        background: "rgba(12, 8, 6, 0.55)",
+        display: "grid",
+        placeItems: "center",
+        padding: 16,
       }}
     >
-      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: 8 }}>
-        <div>
-          <div style={{ fontWeight: theme.weight.semibold }}>{formatWhen(state.month, state.day, state.slot)}</div>
-          <div style={{ color: muted }}>${state.money}</div>
-        </div>
-        <button type="button" onClick={onClose} style={{ ...scenePrimary(dark), width: "auto" }}>
-          Close
-        </button>
-      </div>
+      <div
+        style={{
+          width: "min(390px, 100%)",
+          height: "min(760px, 100%)",
+          background: "#1C1C1E",
+          borderRadius: 36,
+          padding: 10,
+          boxShadow: "0 24px 60px rgba(0,0,0,0.45)",
+          boxSizing: "border-box",
+        }}
+      >
+        <div
+          style={{
+            height: "100%",
+            borderRadius: 28,
+            background: page,
+            color: ink,
+            fontFamily: theme.font.family,
+            display: "flex",
+            flexDirection: "column",
+            overflow: "hidden",
+          }}
+        >
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "10px 16px 4px", fontSize: 13 }}>
+            <strong>{CLOCK[state.slot] ?? SLOT_LABEL[state.slot]}</strong>
+            <span style={{ color: muted }}>{formatWhen(state.month, state.day, state.slot)}</span>
+            <span>${state.money}</span>
+          </div>
+          <div style={{ display: "flex", justifyContent: "flex-end", padding: "0 12px" }}>
+            <button type="button" onClick={onClose} style={{ ...textLink(accent), minHeight: 32 }}>
+              Close
+            </button>
+          </div>
+          <div style={{ flex: 1, overflowY: "auto", padding: "0 14px 12px" }}>
       {app !== "home" ? (
         <button
           type="button"
           onClick={() => onApp(app === "thread" ? "messages" : app === "contact" ? "contacts" : "home")}
           style={{ ...textLink(accent), alignSelf: "flex-start" }}
         >
-          ‹ {app === "thread" ? "Messages" : app === "contact" ? "Contacts" : "Phone"}
+          ‹ {app === "thread" ? "Messages" : app === "contact" ? "Contacts" : "Home"}
         </button>
       ) : null}
       {app === "home" ? (
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 12, marginTop: 24 }}>
-          <button type="button" onClick={() => onApp("contacts")} style={card}>
-            <strong>Contacts</strong>
-            <span style={{ display: "block", color: muted, marginTop: 4 }}>{state.met.length} saved</span>
-          </button>
-          <button type="button" onClick={() => onApp("messages")} style={card}>
-            <strong>Messages</strong>
-            <span style={{ display: "block", color: muted, marginTop: 4 }}>{unreadCount(state)} new</span>
-          </button>
-          <button type="button" onClick={() => onApp("rent")} style={{ ...card, gridColumn: "1 / -1" }}>
-            <strong>Rent</strong>
-            <span style={{ display: "block", color: muted, marginTop: 4 }}>${RENT} due on the {RENT_DUE_DAY === 1 ? "1st" : RENT_DUE_DAY}</span>
-          </button>
+        <div style={{ display: "flex", flexDirection: "column", height: "100%", minHeight: 420 }}>
+          <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginTop: 12 }}>
+            {apps.map((item) => (
+              <button key={item.id} type="button" onClick={() => onApp(item.id)} style={iconButton}>
+                <span style={{ ...iconFace, background: item.id === "rent" ? "#34C759" : item.id === "messages" ? "#34C759" : "#8E8E93", color: "#fff" }}>
+                  {item.glyph}
+                  {item.badge ? <span style={badgeStyle}>{item.badge}</span> : null}
+                </span>
+                <span style={iconLabel}>{item.label}</span>
+              </button>
+            ))}
+            <div style={iconButton} aria-hidden="true">
+              <span style={{ ...iconFace, background: "transparent", border: "1.5px dashed rgba(255,255,255,0.25)" }} />
+              <span style={iconLabel}> </span>
+            </div>
+          </div>
+          <div style={{ marginTop: "auto", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.7)", borderRadius: 24, padding: 10 }}>
+            {apps.map((item) => (
+              <button key={`dock-${item.id}`} type="button" onClick={() => onApp(item.id)} style={iconButton}>
+                <span style={{ ...iconFace, background: item.id === "contacts" ? "#8E8E93" : "#34C759", color: "#fff" }}>
+                  {item.glyph}
+                  {item.badge ? <span style={badgeStyle}>{item.badge}</span> : null}
+                </span>
+              </button>
+            ))}
+          </div>
         </div>
       ) : null}
       {app === "contacts" ? <Contacts state={state} muted={muted} accent={accent} card={card} onContact={onContact} /> : null}
@@ -113,9 +162,48 @@ export function PhoneShell({
         <ThreadView dark={dark} state={state} threadId={threadId} onChange={onChange} />
       ) : null}
       <span style={{ display: "none" }}>{c.text}</span>
+          </div>
+        </div>
+      </div>
     </div>
   );
 }
+
+const iconButton: CSSProperties = {
+  background: "none",
+  border: "none",
+  padding: 0,
+  color: "inherit",
+  font: "inherit",
+  display: "flex",
+  flexDirection: "column",
+  alignItems: "center",
+  gap: 4,
+  cursor: "pointer",
+};
+const iconFace: CSSProperties = {
+  width: 58,
+  height: 58,
+  borderRadius: 14,
+  display: "grid",
+  placeItems: "center",
+  fontSize: 26,
+  position: "relative",
+};
+const iconLabel: CSSProperties = { fontSize: 11, textAlign: "center" };
+const badgeStyle: CSSProperties = {
+  position: "absolute",
+  top: -4,
+  right: -4,
+  minWidth: 18,
+  height: 18,
+  borderRadius: 9,
+  background: "#FF3B30",
+  color: "#fff",
+  fontSize: 11,
+  lineHeight: "18px",
+  padding: "0 4px",
+};
 
 function Contacts({
   state,
@@ -302,7 +390,7 @@ function ThreadView({
             onClick={() => onChange(replyToThread(readThread(state, thread.id), thread.id, item.id))}
             style={sceneChoice(dark)}
           >
-            {item.label}
+            {withTone(item.label, item)}
           </button>
         ))
       )}

@@ -125,6 +125,7 @@ export function SceneStage({
   image,
   placeholder,
   speaker,
+  figure,
   hud,
   overlay,
   sharp,
@@ -135,6 +136,8 @@ export function SceneStage({
   image?: { src: string; alt: string };
   placeholder?: { name: string; from: string; to: string };
   speaker?: { who: SpeakerId; expr: Expr };
+  /** A full sprite that isn't one of the three default close-ups. */
+  figure?: { src: string; alt: string };
   hud?: ReactNode;
   overlay?: ReactNode;
   /** Map screens keep the photo sharp. Story scenes keep the chapter blur. */
@@ -220,7 +223,11 @@ export function SceneStage({
           {placeholder.name}
         </div>
       ) : null}
-      {speaker ? (
+      {figure ? (
+        <div style={{ position: "absolute", left: "50%", transform: "translateX(-50%)", top: "78px", width: "125%", zIndex: 2, pointerEvents: "none" }}>
+          <img src={figure.src} alt={figure.alt} style={{ display: "block", width: "100%", height: "auto", aspectRatio: "3 / 5", objectFit: "contain", filter: "drop-shadow(0 10px 18px rgba(20, 10, 5, 0.35))" }} />
+        </div>
+      ) : speaker ? (
         <div
           style={{
             position: "absolute",

@@ -5,7 +5,8 @@ import { LEGACY_SHIFT_IDS, shiftById } from "./data/shifts";
 import { THREADS } from "./data/threads";
 import { workEventById } from "./data/work";
 import { MONTH_DAYS, migrateSlot } from "./time";
-import type { Bond, InboxEntry, Meeting, Player, StoryState, TimeSlot } from "./types";
+import { outingById } from "./data/outings";
+import type { Bond, DateProgress, InboxEntry, Meeting, OutingProgress, Player, StoryState, TimeSlot } from "./types";
 
 /** Kept apart from the chapter save (`cozy-cup-cafe.v1`). */
 export const STORY_STORAGE_KEY = "cozy-cup-cafe.story.v1";
@@ -19,10 +20,10 @@ export type StoryFile = {
 };
 
 const PRONOUNS = new Set(["she", "he", "they", "custom"]);
-const SCREENS = new Set(["bedroom", "map", "scene", "shift", "meeting", "ending"]);
-const STARTERS = ["marlowe", "ellis", "dana"] as const;
+const SCREENS = new Set(["bedroom", "map", "scene", "shift", "meeting", "outing", "date", "ending"]);
+const STARTERS = ["marlowe", "ellis", "dana", "mom"] as const;
 const PLACES = new Set(LOCATIONS.map((l) => l.id));
-const PEOPLE = new Set(["marlowe", "wren", "saoirse", "ellis", "dana"]);
+const PEOPLE = new Set(["marlowe", "wren", "saoirse", "ellis", "dana", "mom"]);
 const MONTHS = new Set([9, 10, 11, 12]);
 
 function asPlayer(v: unknown): Player | null {
@@ -66,7 +67,7 @@ function migrateInbox(raw: unknown): Record<string, InboxEntry> {
   if (!raw || typeof raw !== "object" || Array.isArray(raw)) return {};
   const inbox: Record<string, InboxEntry> = {};
   for (const [id, entry] of Object.entries(raw as Record<string, InboxEntry>)) {
-    const known = THREAD_IDS.has(id) || /^(ellis|dana|marlowe)-[a-z0-9-]+$/.test(id);
+    const known = THREAD_IDS.has(id) || /^(ellis|dana|marlowe|mom|saoirse)-[a-z0-9-]+$/.test(id);
     if (!known || !entry || typeof entry !== "object") continue;
     inbox[id] = {
       read: entry.read === true,
@@ -97,6 +98,9 @@ export function sanitizeState(raw: unknown): StoryState | null {
     placeId?: string;
     shift?: StoryState["shift"];
     meeting?: Meeting;
+    outing?: OutingProgress;
+    date?: DateProgress;
+    inventory?: string[];
   };
   if (s.v !== 1 && s.v !== 2) return null;
   const player = asPlayer(s.player);
@@ -108,7 +112,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
   if (!Array.isArray(s.unlocked) || !Array.isArray(s.met)) return null;
   const unlocked = s.unlocked.filter((id) => typeof id === "string" && PLACES.has(id));
   let met = s.met.filter((id): id is StoryState["met"][number] => typeof id === "string" && PEOPLE.has(id));
-  for (const id of ["marlowe", "ellis", "dana"] as const) {
+  for (const id of ["marlowe", "ellis", "dana", "mom"] as const) {
     if (!met.includes(id)) met = [id, ...met];
   }
   if (!s.flags || typeof s.flags !== "object" || Array.isArray(s.flags)) return null;
@@ -119,15 +123,15 @@ export function sanitizeState(raw: unknown): StoryState | null {
   let migratedSlot: TimeSlot = slot;
   if (screen === "scene" && !placeId) screen = "map";
   if (screen === "shift") {
-    const stageOk = shift && (shift.stage === "intro" || shift.stage === "event" || shift.stage === "orders" || shift.stage === "summary");
+    const stageOk = shift && (shift.stage === "intro" || shift.stage === "event" || shift.stage === "orders" || shift.stage === "break" || shift.stage === "summary");
     const shiftId = shift ? migrateShiftId(shift.id) : "";
     if (!shift || !shiftById(shiftId) || !stageOk) {
       screen = "bedroom";
       shift = undefined;
     } else {
       if (shift.id !== shiftId && migratedSlot === "morning") migratedSlot = "earlyMorning";
-      const index = Math.max(0, Math.min(3, Math.floor(shift.index) || 0));
-      const correct = Math.max(0, Math.min(3, Math.floor(shift.correct) || 0));
+      const index = Math.max(0, Math.min(6, Math.floor(shift.index) || 0));
+      const correct = Math.max(0, Math.min(6, Math.floor(shift.correct) || 0));
       const event = typeof shift.eventId === "string" && workEventById(shift.eventId) ? shift.eventId : undefined;
       let stage = shift.stage;
       if (stage === "event" && !event) stage = "orders";
@@ -181,6 +185,35 @@ export function sanitizeState(raw: unknown): StoryState | null {
           row.amount === 500,
       )
     : [];
+  let outing: OutingProgress | undefined;
+  if (screen === "outing") {
+    const id = s.outing && typeof s.outing.id === "string" ? s.outing.id : "";
+    if (!outingById(id) || !placeId) screen = "map";
+    else outing = { id, choice: typeof s.outing?.choice === "string" ? s.outing.choice : undefined };
+  }
+  let date: DateProgress | undefined;
+  if (screen === "date") {
+    const rawDate = s.date;
+    const who = rawDate?.who === "marlowe" || rawDate?.who === "saoirse" ? rawDate.who : undefined;
+    const beats = who ? (who === "marlowe" ? 10 : 10) : 0;
+    const beat = rawDate && typeof rawDate.beat === "number" ? Math.floor(rawDate.beat) : -1;
+    const stage = rawDate?.stage === "play" || rawDate?.stage === "goodnight" || rawDate?.stage === "end" ? rawDate.stage : undefined;
+    if (!who || beat < 0 || beat >= beats || !stage) screen = "map";
+    else {
+      date = {
+        who,
+        beat,
+        half: Math.max(0, Math.min(20, Math.floor(rawDate?.half ?? 0))),
+        reply: typeof rawDate?.reply === "string" ? rawDate.reply : undefined,
+        stage,
+        ending: rawDate?.ending === "peck" || rawDate?.ending === "kiss" || rawDate?.ending === "makeout" || rawDate?.ending === "hug" || rawDate?.ending === "goodnight" ? rawDate.ending : undefined,
+      };
+    }
+  }
+  const bonds = migrateBonds(s.bonds, met);
+  const inventory = Array.isArray(s.inventory)
+    ? s.inventory.filter((item): item is string => typeof item === "string" && item.length > 0 && item.length < 40).slice(0, 40)
+    : [];
   return {
     v: 2,
     player,
@@ -195,11 +228,14 @@ export function sanitizeState(raw: unknown): StoryState | null {
     rentPaid,
     rentLate,
     rentHistory,
-    bonds: migrateBonds(s.bonds, met),
+    bonds,
+    inventory,
     screen,
-    placeId: screen === "scene" || screen === "shift" || screen === "meeting" ? placeId ?? "cafe" : undefined,
+    placeId: screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" ? placeId ?? (screen === "date" ? "orchard" : "cafe") : undefined,
     shift: screen === "shift" ? shift : undefined,
     meeting: screen === "meeting" ? meeting : undefined,
+    outing: screen === "outing" ? outing : undefined,
+    date: screen === "date" ? date : undefined,
   };
 }
 
@@ -209,7 +245,7 @@ function migrateBonds(raw: unknown, met: string[]): StoryState["bonds"] {
   const ids = new Set([...STARTERS, ...met]);
   for (const id of ids) {
     if (!PEOPLE.has(id)) continue;
-    bonds[id] = cleanBond(source[id], id === "ellis" || id === "dana");
+    bonds[id] = cleanBond(source[id], id === "ellis" || id === "dana" || id === "mom");
   }
   return bonds;
 }

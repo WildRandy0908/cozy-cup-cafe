@@ -1,7 +1,9 @@
 import type { ShiftDef, Weekday } from "../types";
 
-export const SHIFT_BASE = 42;
-export const SHIFT_TIP = 4;
+export const SHIFT_BASE = 36;
+export const SHIFT_TIP = 3;
+/** Lunch is after this many orders. The shift is twice that. */
+export const BREAK_AFTER = 3;
 export const START_MONEY = 40;
 
 export const SHIFT_ORDERS: { prompt: string; correct: string; options: string[] }[] = [
@@ -16,9 +18,24 @@ export const SHIFT_ORDERS: { prompt: string; correct: string; options: string[] 
     options: ["Cinnamon chai", "Chili mocha", "Honey matcha"],
   },
   {
-    prompt: "The last order is a black coffee. Nothing in it.",
+    prompt: "The next order is a black coffee. Nothing in it.",
     correct: "Black coffee",
     options: ["Black coffee", "Chili mocha", "Cinnamon chai"],
+  },
+  {
+    prompt: "After the break, a student asks for a honey matcha to go.",
+    correct: "Honey matcha",
+    options: ["Honey matcha", "Black coffee", "Cinnamon chai"],
+  },
+  {
+    prompt: "Someone at the window wants a chili mocha.",
+    correct: "Chili mocha",
+    options: ["Chili mocha", "Honey matcha", "Black coffee"],
+  },
+  {
+    prompt: "The last ticket is a cinnamon chai, extra cinnamon.",
+    correct: "Cinnamon chai",
+    options: ["Cinnamon chai", "Chili mocha", "Honey matcha"],
   },
 ];
 
