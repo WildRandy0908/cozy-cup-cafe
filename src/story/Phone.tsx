@@ -241,7 +241,7 @@ export function PhoneShell({
       {app === "photos" ? <PhotosApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "settings" ? <SettingsApp state={state} look={look} muted={muted} onChange={onChange} /> : null}
       {app === "thread" && threadId ? (
-        <ThreadView state={state} look={look} threadId={threadId} onChange={onChange} onBack={() => onApp("messages")} />
+        <ThreadView state={state} look={look} threadId={threadId} onChange={onChange} onBack={() => onApp("messages")} onContact={onContact} />
       ) : null}
       <span style={{ display: "none" }}>{c.text}</span>
           </div>
@@ -540,12 +540,14 @@ function ThreadView({
   threadId,
   onChange,
   onBack,
+  onContact,
 }: {
   state: StoryState;
   look: PhoneLook;
   threadId: string;
   onChange: (next: StoryState) => void;
   onBack: () => void;
+  onContact: (id: string) => void;
 }) {
   const person = PEOPLE[threadId as keyof typeof PEOPLE];
   const lines = state.chat[threadId] ?? [];
@@ -605,10 +607,15 @@ function ThreadView({
         <button type="button" aria-label="Back to messages" onClick={onBack} style={{ position: "absolute", left: 8, top: 4, width: 36, height: 36, borderRadius: 18, border: "none", background: "rgba(255,255,255,0.16)", color: "#fff", fontSize: 22, cursor: "pointer" }}>
           ‹
         </button>
-        <div style={{ display: "flex", flexDirection: "column", alignItems: "center" }}>
+        <button
+          type="button"
+          aria-label={`Open ${person.name}'s contact`}
+          onClick={() => onContact(threadId)}
+          style={{ display: "flex", flexDirection: "column", alignItems: "center", background: "none", border: "none", padding: 0, margin: "0 auto", color: "inherit", font: "inherit", cursor: "pointer" }}
+        >
           <Face id={threadId} size={64} initial={person.name.slice(0, 1)} />
           <span style={{ marginTop: 6, background: "rgba(255,255,255,0.14)", borderRadius: 12, padding: "3px 10px", fontSize: 13 }}>{person.name}</span>
-        </div>
+        </button>
       </div>
       <div ref={scroller} style={{ flex: "1 1 auto", minHeight: 0, overflowY: "auto", display: "flex", flexDirection: "column", gap: 6, padding: "8px 12px 12px" }}>
         {visible.length === 0 && !typing ? <p style={{ color: "#8E8E93", textAlign: "center" }}>No messages yet.</p> : null}
