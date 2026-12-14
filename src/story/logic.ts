@@ -7,9 +7,9 @@ import { calendarMail, type MailItem } from "./data/mail";
 import { marloweMail, marloweShiftVoice } from "./data/marlowe";
 import { meetingBeats } from "./data/meetings";
 import { momMail } from "./data/mom";
-import { topicsFor } from "./data/topics";
+import { SMALL_TALK, topicsFor } from "./data/topics";
 import { chatScript, hangoutScript } from "./data/calls";
-import { addStack, itemById, itemCategory, takeStack } from "./data/items";
+import { GIFT_LIKES, addStack, itemById, itemCategory, takeStack } from "./data/items";
 import { outingById, outingsFor } from "./data/outings";
 import { DROP_INS } from "./data/people";
 import { RENT } from "./data/rent";
@@ -18,8 +18,8 @@ import { TALKS } from "./data/talks";
 import { THREADS } from "./data/threads";
 import { WORK_EVENTS, workEventById } from "./data/work";
 import { fill } from "./pronouns";
-import { dayIndex, nextMoment, weekdayOf } from "./time";
-import type { DatedEvent, DropIn, PersonId, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
+import { SLOTS, dayIndex, nextMoment, weekdayOf } from "./time";
+import type { DatedEvent, DropIn, PersonId, Plan, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
 import type { ThreadDef } from "./data/threads";
 
 export function freshState(player: Player): StoryState {
@@ -39,6 +39,8 @@ export function freshState(player: Player): StoryState {
     rentHistory: [],
     bonds: { marlowe: startBond(), ellis: startBond(), dana: startBond(), mom: startBond() },
     inventory: [],
+    favorites: [],
+    plans: [],
     chat: {},
     screen: "bedroom",
   };
@@ -198,7 +200,11 @@ export function finishCall(state: StoryState): StoryState {
   if (!call) return state;
   const flags = { ...state.flags, [`called:${call.who}:${state.month}-${state.day}`]: true };
   const cleared = { ...state, flags, call: undefined };
-  if (call.kind === "hangout") return step({ ...cleared, placeId: "home" }, "bedroom");
+  if (call.kind === "hangout") {
+    const stepped = step(cleared, "home");
+    if (stepped.screen === "ending") return stepped;
+    return { ...stepped, screen: "home", placeId: "home" };
+  }
   const screen: StoryScreen = call.from === "call" || call.from === "shop" || call.from === "mall" ? "map" : call.from;
   return { ...cleared, screen, placeId: call.placeId };
 }
@@ -215,7 +221,65 @@ export function giveGift(state: StoryState, who: string, id: string): StoryState
   return grant({ ...state, inventory: takeStack(state.inventory, id) }, who, 2);
 }
 
-export function openShop(state: StoryState, shop: "florist" | "plush"): StoryState {
+/** Phone gift for someone on the romance track. Liked gifts are worth more. Once a day. */
+export function giveGiftDaily(state: StoryState, who: string, id: string): StoryState {
+  const bond = state.bonds[who];
+  if (!bond || bond.track !== "romance") return state;
+  const key = `gifted:${who}:${state.month}-${state.day}`;
+  if (state.flags[key]) return state;
+  const given = giveGift(state, who, id);
+  if (given === state) return state;
+  const liked = (GIFT_LIKES[who] ?? []).includes(id);
+  const boosted = liked ? grant(given, who, 1) : given;
+  return { ...boosted, flags: { ...boosted.flags, [key]: true } };
+}
+
+export function buyPastry(state: StoryState): StoryState {
+  const key = `pastry:${state.month}-${state.day}-${state.slot}`;
+  if (state.flags[key] || state.money < 3) return state;
+  return { ...state, money: state.money - 3, inventory: addStack(state.inventory, "cafe-pastry"), flags: { ...state.flags, [key]: true } };
+}
+
+export function cookMeal(state: StoryState): StoryState {
+  const key = `cooked:${state.month}-${state.day}-${state.slot}`;
+  if (state.flags[key]) return state;
+  return { ...state, inventory: addStack(state.inventory, "home-meal"), flags: { ...state.flags, [key]: true } };
+}
+
+const PLAN_PLACES = new Set(["park", "library", "lantern", "cafe", "italian", "observatory", "shore", "orchard"]);
+
+export function bookPlan(state: StoryState, who: string, month: number, day: number, slot: TimeSlot, place: string): StoryState {
+  if (!state.met.includes(who) || !PLAN_PLACES.has(place)) return state;
+  if (shiftNow({ month, day, slot })) return state;
+  const later = dayIndex(month, day) > dayIndex(state.month, state.day) || (month === state.month && day === state.day && SLOTS.indexOf(slot) > SLOTS.indexOf(state.slot));
+  if (!later) return state;
+  const plan: Plan = { id: `${who}-${month}-${day}-${slot}`, who, month, day, slot, place };
+  const plans = state.plans.filter((item) => !(item.month === month && item.day === day && item.slot === slot));
+  return { ...state, plans: [...plans, plan] };
+}
+
+export function skipPlan(state: StoryState, id: string): StoryState {
+  const plan = state.plans.find((item) => item.id === id);
+  if (!plan) return state;
+  const granted = grant(state, plan.who, -3);
+  const rows = [...(granted.chat[plan.who] ?? [])];
+  rows.push({ id: `missed-${plan.id}`, from: "them", text: "I waited. You didn't come. That one hurt." });
+  return { ...granted, plans: state.plans.filter((item) => item.id !== id), chat: { ...granted.chat, [plan.who]: rows } };
+}
+
+export function acceptPlan(state: StoryState, id: string): StoryState {
+  const plan = state.plans.find((item) => item.id === id);
+  if (!plan) return state;
+  return openPlace({ ...state, plans: state.plans.filter((item) => item.id !== id) }, plan.place);
+}
+
+export function toggleFavorite(state: StoryState, id: string): StoryState {
+  if (!state.met.includes(id)) return state;
+  const favorites = state.favorites.includes(id) ? state.favorites.filter((item) => item !== id) : [...state.favorites, id];
+  return { ...state, favorites };
+}
+
+export function openShop(state: StoryState, shop: "florist" | "plush" | "food"): StoryState {
   if (state.screen !== "mall") return state;
   return { ...state, screen: "shop", shop };
 }
@@ -246,7 +310,7 @@ export function openPlace(state: StoryState, id: string): StoryState {
   if (shiftDue(state)) return state;
   const loc = locationById(id);
   if (!loc || !isOpen(id, state.month, state.day, state.slot)) return state;
-  if (loc.id === "home") return { ...state, screen: "bedroom", placeId: "home", shift: undefined, meeting: undefined, outing: undefined };
+  if (loc.id === "home") return { ...state, screen: "home", placeId: "home", shift: undefined, meeting: undefined, outing: undefined, room: undefined };
   const unlocked = state.unlocked.includes(id) ? state.unlocked : [...state.unlocked, id];
   if (id === "mall") {
     return { ...state, unlocked, screen: "mall", placeId: "mall", shift: undefined, meeting: undefined, outing: undefined, shop: undefined };
@@ -292,7 +356,7 @@ export function finishOuting(state: StoryState): StoryState {
   const loc = locationById(state.placeId);
   const cleared = { ...state, outing: undefined };
   if (state.placeId === "mall") return { ...cleared, screen: "mall" };
-  if (loc && !loc.costsTime) return { ...cleared, screen: loc.id === "home" ? "bedroom" : "map", placeId: loc.id === "home" ? "home" : undefined };
+  if (loc && !loc.costsTime) return { ...cleared, screen: loc.id === "home" ? "home" : "map", placeId: loc.id === "home" ? "home" : undefined };
   return step(cleared, "map");
 }
 
@@ -350,6 +414,14 @@ export function peopleVisible(state: StoryState, where: string): VisiblePerson[]
         kind: "coworker",
         expr: voice.expr,
         line: fill(voice.line, state.player),
+      });
+    } else if (!shift && isOpen("cafe", state.month, state.day, state.slot) && !(weekdayOf(state.month, state.day) === "fri" && state.slot === "evening")) {
+      out.push({
+        id: "marlowe",
+        name: "Marlowe",
+        kind: "coworker",
+        expr: "happy",
+        line: "You're off the schedule. I'm not. The case is open if you want something.",
       });
     }
   }
@@ -635,18 +707,17 @@ export function textedToday(state: StoryState, who: string): boolean {
 
 export function startText(state: StoryState, who: string, topicId: string): StoryState {
   if (textedToday(state, who) || !state.met.includes(who)) return state;
-  const topic = topicsFor(who as PersonId, state.bonds[who] ?? startBond()).find((item) => item.id === topicId);
+  const bond = state.bonds[who] ?? startBond();
+  const topic = topicId === "small" ? SMALL_TALK : topicsFor(who as PersonId, bond, state.flags).find((item) => item.id === topicId);
   if (!topic) return state;
   const granted = topic.delta || topic.flirt ? grant(state, who, topic.delta, topic.flirt) : state;
   const rows = [...(granted.chat[who] ?? [])];
   const base = `you:${who}:${state.month}-${state.day}:${topic.id}`;
   rows.push({ id: `${base}:you`, from: "you", text: topic.you });
   topic.them.forEach((text, index) => rows.push({ id: `${base}:t${index}`, from: "them", text }));
-  return {
-    ...granted,
-    chat: { ...granted.chat, [who]: rows },
-    flags: { ...granted.flags, [`texted:${who}:${state.month}-${state.day}`]: true },
-  };
+  const flags = { ...granted.flags, [`texted:${who}:${state.month}-${state.day}`]: true };
+  if (topic.id !== "small") flags[`usedText:${who}:${topic.id}`] = true;
+  return { ...granted, chat: { ...granted.chat, [who]: rows }, flags };
 }
 
 export function readPerson(state: StoryState, who: string): StoryState {
@@ -672,7 +743,7 @@ export function replyToThread(state: StoryState, threadId: string, replyId: stri
   if (!mail || !reply) return state;
   if (state.inbox[threadId]?.replyId) return state;
   const granted = reply.delta || reply.flirt ? grant(state, mail.who, reply.delta ?? 0, reply.flirt) : state;
-  const flags = reply.setFlag ? { ...granted.flags, [reply.setFlag]: true } : granted.flags;
+  const flags = { ...(reply.setFlag ? { ...granted.flags, [reply.setFlag]: true } : granted.flags), [`usedChoice:${mail.id}:${reply.id}`]: true };
   return {
     ...granted,
     flags,

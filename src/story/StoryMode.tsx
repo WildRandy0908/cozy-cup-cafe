@@ -28,9 +28,12 @@ import {
   chooseTalk,
   clockOut,
   eventsNow,
+  acceptPlan,
   beginCall,
   buyItem,
+  buyPastry,
   closeShop,
+  cookMeal,
   finishBreak,
   finishCall,
   finishDate,
@@ -54,6 +57,7 @@ import {
   shiftDue,
   syncChat,
   shiftPay,
+  skipPlan,
   sleep,
   startShift,
   unreadCount,
@@ -413,7 +417,7 @@ function PlayScreen({
 }) {
   const [menu, setMenu] = useState(false);
   const [phone, setPhone] = useState(false);
-  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory">("home");
+  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar">("home");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -452,6 +456,10 @@ function PlayScreen({
   const view =
     state.screen === "map" ? (
       <CityMap colors={colors} dark={dark} state={state} unread={unread} update={update} onMenu={() => setMenu(true)} onPhone={openPhone} onBlocked={() => setNote(SHIFT_BLOCK)} />
+    ) : state.screen === "home" ? (
+      <HomeMap dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
+    ) : state.screen === "room" ? (
+      <RoomView dark={dark} state={state} unread={unread} update={update} onPhone={openPhone} onMenu={() => setMenu(true)} />
     ) : state.screen === "bedroom" ? (
       <Bedroom
         dark={dark}
@@ -492,9 +500,27 @@ function PlayScreen({
       <Ending dark={dark} state={state} onExit={onExit} />
     );
 
+  const duePlan = state.plans.find((plan) => plan.month === state.month && plan.day === state.day && plan.slot === state.slot);
+  const showPlan = !!duePlan && state.screen !== "shift" && state.screen !== "date" && state.screen !== "meeting" && state.screen !== "call" && state.screen !== "ending" && state.screen !== "outing";
   return (
     <>
       {view}
+      {showPlan && duePlan ? (
+        <div role="dialog" aria-label="Planned day" style={{ position: "fixed", inset: 0, zIndex: 40, background: "rgba(42,26,16,0.72)", display: "grid", placeItems: "center", padding: 24 }}>
+          <div style={{ ...scenePanel(dark), maxWidth: 420 }}>
+            <strong>{nameOf(duePlan.who)} is waiting</strong>
+            <p style={{ margin: "8px 0 0" }}>
+              You planned to meet at {locationById(duePlan.place)?.name ?? duePlan.place} this {SLOT_LABEL[duePlan.slot].toLowerCase()}.
+            </p>
+            <button type="button" onClick={() => { setPhone(false); update((current) => acceptPlan(current, duePlan.id)); }} style={{ ...scenePrimary(dark), marginTop: 12 }}>
+              Go
+            </button>
+            <button type="button" onClick={() => update((current) => skipPlan(current, duePlan.id))} style={{ ...sceneChoice(dark), marginTop: 8 }}>
+              Skip
+            </button>
+          </div>
+        </div>
+      ) : null}
       {note ? (
         <button type="button" onClick={() => setNote(null)} style={{ position: "fixed", left: 16, right: 16, bottom: 16, zIndex: 30, margin: 0, background: "rgba(42,26,16,0.92)", color: "#FFF6EA", borderRadius: 12, padding: "12px 14px", border: "none", font: "inherit", textAlign: "left", cursor: "pointer" }}>
           {note}
@@ -783,6 +809,8 @@ function PlaceScene({
   });
   const talkKey = talker ? `talked:${talker.id}:${here}` : "";
   const talkPick = talker && typeof state.flags[talkKey] === "string" ? TALKS[talker.id]?.find((choice) => choice.id === state.flags[talkKey]) : undefined;
+  const visiting = loc.id === "cafe" && !shift && people.some((person) => person.id === "marlowe");
+  const gifts = state.inventory.filter((row) => itemCategory(row.id) === "gift" && row.qty > 0);
   const layers = sceneLayers(loc.scene);
   return (
     <SceneStage
@@ -808,6 +836,18 @@ function PlaceScene({
               {loc.costsTime ? "Head back" : "Done"}
             </button>
           )}
+        {visiting && !talkPick ? (
+          <>
+            <button type="button" disabled={state.money < 3 || state.flags[`pastry:${here}`] === true} onClick={() => update(buyPastry)} style={sceneChoice(dark)}>
+              {state.flags[`pastry:${here}`] ? "Pastry packed" : "Buy a pastry · $3"}
+            </button>
+            {gifts.map((row) => (
+              <button key={row.id} type="button" onClick={() => update((current) => giveGift(current, "marlowe", row.id))} style={sceneChoice(dark)}>
+                Give {itemName(row.id)}
+              </button>
+            ))}
+          </>
+        ) : null}
       </LineBox>
     </SceneStage>
   );
@@ -921,11 +961,20 @@ function ShiftView({
           }
         >
           {talk && !picked ? (
-            talk.choices.map((choice) => (
-              <button key={choice.id} type="button" onClick={() => update((current) => chooseBreak(current, choice.id))} style={sceneChoice(dark)}>
-                {withTone(choice.label, choice)}
-              </button>
-            ))
+            <>
+              {talk.choices.map((choice) => (
+                <button key={choice.id} type="button" onClick={() => update((current) => chooseBreak(current, choice.id))} style={sceneChoice(dark)}>
+                  {withTone(choice.label, choice)}
+                </button>
+              ))}
+              {state.inventory
+                .filter((row) => itemCategory(row.id) === "gift" && row.qty > 0)
+                .map((row) => (
+                  <button key={row.id} type="button" onClick={() => update((current) => giveGift(current, "marlowe", row.id))} style={sceneChoice(dark)}>
+                    Give {itemName(row.id)}
+                  </button>
+                ))}
+            </>
           ) : (
             <button type="button" onClick={() => update(finishBreak)} style={scenePrimary(dark)}>
               Back to the bar
@@ -1075,7 +1124,7 @@ function MallView({
   const spots: { id: string; label: string; x: number; y: number; kind: "shop" | "event" }[] = [
     { id: "florist", label: "Florist", x: 24, y: 38, kind: "shop" },
     { id: "plush", label: "Plush", x: 72, y: 34, kind: "shop" },
-    { id: "mall-pretzel", label: "Food court", x: 46, y: 58, kind: "event" },
+    { id: "food", label: "Food court", x: 46, y: 58, kind: "shop" },
     { id: "mall-fountain", label: "Fountain", x: 28, y: 72, kind: "event" },
     { id: "mall-window", label: "Window", x: 74, y: 70, kind: "event" },
     { id: "mall-lost", label: "Bus door", x: 14, y: 48, kind: "event" },
@@ -1099,7 +1148,7 @@ function MallView({
               onClick={() =>
                 update((current) =>
                   spot.kind === "shop"
-                    ? openShop(current, spot.id as "florist" | "plush")
+                    ? openShop(current, spot.id as "florist" | "plush" | "food")
                     : { ...current, screen: "outing", outing: { id: spot.id } },
                 )
               }
@@ -1133,11 +1182,12 @@ function ShopView({
   onPhone: () => void;
   onMenu: () => void;
 }) {
+  const [chat, setChat] = useState<string | null>(null);
   const shop = state.shop ?? "florist";
-  const title = shop === "florist" ? "Floral Shop" : "Build-A-Plush";
-  const image = shop === "florist" ? asset("art/backgrounds/bg_florist.webp") : asset("art/backgrounds/bg_buildaplush.webp");
-  const from = shop === "florist" ? "#F6D5DE" : "#E7D7C4";
-  const to = shop === "florist" ? "#8A4E5B" : "#6B4A32";
+  const title = shop === "florist" ? "Floral Shop" : shop === "food" ? "Food Court" : "Build-A-Plush";
+  const image = shop === "florist" ? asset("art/backgrounds/bg_florist.webp") : shop === "food" ? asset("art/backgrounds/bg_foodcourt.webp") : asset("art/backgrounds/bg_buildaplush.webp");
+  const from = shop === "florist" ? "#F6D5DE" : shop === "food" ? "#F3D7A1" : "#E7D7C4";
+  const to = shop === "florist" ? "#8A4E5B" : shop === "food" ? "#8A5A32" : "#6B4A32";
   return (
     <SceneStage
       dark={dark}
@@ -1147,8 +1197,19 @@ function ShopView({
     >
       <div style={scenePanel(dark)}>
         <strong>{title}</strong>
+        {shop === "food" ? <p style={{ margin: 0 }}>{chat ?? "A tray, a free chair, and someone at the next table who nods and goes back to their book."}</p> : null}
         <p style={{ margin: 0 }}>You have ${state.money}.</p>
       </div>
+      {shop === "food" && !chat ? (
+        <>
+          <button type="button" onClick={() => setChat("They say the pretzel is the honest order, then go back to their book.")} style={sceneChoice(dark)}>
+            Ask what's good
+          </button>
+          <button type="button" onClick={() => setChat("You share the table for a minute. They leave you the quieter half.")} style={sceneChoice(dark)}>
+            Sit for a minute
+          </button>
+        </>
+      ) : null}
       {shopItems(shop).map((item) => (
         <button key={item.id} type="button" disabled={state.money < item.price} onClick={() => update((current) => buyItem(current, item.id))} style={sceneChoice(dark)}>
           {item.name} · ${item.price}
@@ -1467,6 +1528,129 @@ function LineBox({
 
 function asSteps(lines: ScriptLine[]): BeatStep[] {
   return lines.map((line) => ({ text: line.text, name: line.name, narration: !line.name }));
+}
+
+function HomeMap({
+  dark,
+  state,
+  unread,
+  update,
+  onPhone,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onPhone: () => void;
+  onMenu: () => void;
+}) {
+  const loc = locationById("home");
+  const layers = loc ? sceneLayers(loc.scene) : undefined;
+  const rooms: { id: string; label: string; x: number; y: number }[] = [
+    { id: "bedroom", label: "Bedroom", x: 28, y: 30 },
+    { id: "bath", label: "Bathroom", x: 72, y: 28 },
+    { id: "living", label: "Living room", x: 50, y: 55 },
+    { id: "kitchen", label: "Kitchen", x: 26, y: 76 },
+    { id: "guest", label: "Guest room", x: 74, y: 74 },
+  ];
+  return (
+    <SceneStage
+      dark={dark}
+      sharp
+      image={layers?.image}
+      placeholder={layers?.placeholder}
+      hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
+      overlay={
+        <div style={{ position: "absolute", left: "8%", right: "8%", top: "14%", height: "52%", borderRadius: 18, background: "rgba(244,232,210,0.9)", border: "2px solid #6B4226", pointerEvents: "auto" }}>
+          <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
+            <path d="M50 8 V92 M8 48 H92" fill="none" stroke="#C4A574" strokeWidth="3" />
+          </svg>
+          {rooms.map((room) => (
+            <button
+              key={room.id}
+              type="button"
+              onClick={() =>
+                update((current) =>
+                  room.id === "bedroom"
+                    ? { ...current, screen: "bedroom", placeId: "home", room: undefined }
+                    : { ...current, screen: "room", room: room.id as "bath" | "living" | "kitchen" | "guest", placeId: "home" },
+                )
+              }
+              style={{ position: "absolute", left: `${room.x}%`, top: `${room.y}%`, transform: "translate(-50%, -50%)", borderRadius: 12, border: "2px solid #6B4226", background: "#FFF9F0", color: "#3A2A22", font: "inherit", fontWeight: 700, padding: "4px 8px", cursor: "pointer" }}
+            >
+              {room.label}
+            </button>
+          ))}
+        </div>
+      }
+    >
+      <button type="button" onClick={() => update(goToMap)} style={scenePrimary(dark)}>
+        Back to the street
+      </button>
+    </SceneStage>
+  );
+}
+
+const ROOM_LOOK: Record<"bath" | "living" | "kitchen" | "guest", { name: string; from: string; to: string; src: string; line: string; action: string }> = {
+  bath: { name: "Bathroom", from: "#D5E6EE", to: "#3E6274", src: "art/backgrounds/bg_bathroom.webp", line: "The mirror is a little fogged. The towel is yours.", action: "Wash up" },
+  living: { name: "Living room", from: "#E7C8A4", to: "#6B4226", src: "art/backgrounds/bg_apartment.webp", line: "The couch faces a small screen. This is where people sit when they come over.", action: "Watch something" },
+  kitchen: { name: "Kitchen", from: "#F3E0C4", to: "#8A5A32", src: "art/backgrounds/bg_kitchen.webp", line: "A pan, a plate, and the window over the sink.", action: "Cook a meal" },
+  guest: { name: "Guest bedroom", from: "#E4D4EA", to: "#5C4568", src: "art/backgrounds/bg_guestroom.webp", line: "The extra bed is made. Nobody is using it.", action: "Straighten the quilt" },
+};
+
+function RoomView({
+  dark,
+  state,
+  unread,
+  update,
+  onPhone,
+  onMenu,
+}: {
+  dark: boolean;
+  state: StoryState;
+  unread: number;
+  update: (fn: (current: StoryState) => StoryState) => void;
+  onPhone: () => void;
+  onMenu: () => void;
+}) {
+  const room = state.room ?? "living";
+  const look = ROOM_LOOK[room];
+  const [done, setDone] = useState<string | null>(null);
+  const cooked = state.flags[`cooked:${state.month}-${state.day}-${state.slot}`] === true;
+  return (
+    <SceneStage
+      dark={dark}
+      image={{ src: asset(look.src), alt: look.name }}
+      placeholder={{ name: look.name, from: look.from, to: look.to }}
+      hud={<StoryHud state={state} unread={unread} onMenu={onMenu} onPhone={onPhone} />}
+    >
+      <div style={scenePanel(dark)}>
+        <strong>{look.name}</strong>
+        <p style={{ margin: 0 }}>{done ?? look.line}</p>
+      </div>
+      {room === "kitchen" ? (
+        <button
+          type="button"
+          disabled={cooked}
+          onClick={() => {
+            setDone("You cook a simple plate and pack it away.");
+            update(cookMeal);
+          }}
+          style={sceneChoice(dark)}
+        >
+          {cooked ? "Already cooked" : look.action}
+        </button>
+      ) : (
+        <button type="button" onClick={() => setDone(room === "living" ? "You watch until the light changes. Nothing urgent happens." : room === "bath" ? "You wash up. The day feels a little cleaner." : "You straighten the quilt and leave the room ready.")} style={sceneChoice(dark)}>
+          {look.action}
+        </button>
+      )}
+      <button type="button" onClick={() => update((current) => ({ ...current, screen: "home", room: undefined, placeId: "home" }))} style={scenePrimary(dark)}>
+        Back to the apartment
+      </button>
+    </SceneStage>
+  );
 }
 
 function nameOf(who: string): string {

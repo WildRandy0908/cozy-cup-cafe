@@ -16,7 +16,16 @@ export type Player = {
   favoriteDrink: string;
 };
 
-export type StoryScreen = "bedroom" | "map" | "scene" | "shift" | "meeting" | "outing" | "date" | "mall" | "shop" | "call" | "ending";
+export type StoryScreen = "bedroom" | "home" | "room" | "map" | "scene" | "shift" | "meeting" | "outing" | "date" | "mall" | "shop" | "call" | "ending";
+
+export type Plan = {
+  id: string;
+  who: string;
+  month: number;
+  day: number;
+  slot: TimeSlot;
+  place: string;
+};
 
 export type ShiftProgress = {
   id: string;
@@ -99,7 +108,12 @@ export type StoryState = {
   bonds: Partial<Record<string, Bond>>;
   /** Stacks of items from shops and around town. */
   inventory: ItemStack[];
-  shop?: "florist" | "plush";
+  shop?: "florist" | "plush" | "food";
+  /** Contact ids pinned to the top of the list. */
+  favorites: string[];
+  plans: Plan[];
+  /** Which apartment room is open when screen is room. */
+  room?: "bath" | "living" | "kitchen" | "guest";
   call?: { who: string; kind: "chat" | "hangout"; from: StoryScreen; placeId?: string };
   /** One continuous text thread per person. */
   chat: Record<string, ChatLine[]>;

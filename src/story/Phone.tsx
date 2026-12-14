@@ -5,13 +5,17 @@ import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
-import { bondReady, calledToday, listMail, payRent, readPerson, rentStatus, replyToThread, startText, textedToday, unreadCount } from "./logic";
+import { bondReady, bookPlan, calledToday, giveGiftDaily, listMail, payRent, readPerson, rentStatus, replyToThread, shiftNow, startText, textedToday, toggleFavorite, unreadCount, weekNumber } from "./logic";
 import { chatScript, hangoutScript } from "./data/calls";
 import { itemCategory, itemName } from "./data/items";
-import { topicsFor } from "./data/topics";
+import { locationById } from "./data/locations";
+import { newsOn, newsUpTo } from "./data/news";
+import { scheduleForWeek } from "./data/shifts";
+import { SMALL_TALK, topicsFor } from "./data/topics";
 import { withTone } from "./marks";
 import { fill } from "./pronouns";
-import { SLOT_LABEL, formatWhen } from "./time";
+import { MONTH_DAYS, MONTH_LABEL, SLOTS, SLOT_LABEL, WEEKDAYS, addDay, dayIndex, formatWhen, weekdayOf } from "./time";
+import type { TimeSlot } from "./types";
 
 const CLOCK: Record<string, string> = {
   earlyMorning: "6:40",
@@ -22,6 +26,8 @@ const CLOCK: Record<string, string> = {
   night: "10:45",
 };
 import type { StoryState } from "./types";
+
+type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar";
 
 export function PhoneShell({
   dark,
@@ -38,10 +44,10 @@ export function PhoneShell({
 }: {
   dark: boolean;
   state: StoryState;
-  app: "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory";
+  app: PhoneApp;
   threadId: string | null;
   contactId: string | null;
-  onApp: (app: "home" | "contacts" | "messages" | "rent" | "contact" | "inventory") => void;
+  onApp: (app: PhoneApp) => void;
   onThread: (id: string) => void;
   onContact: (id: string) => void;
   onChange: (next: StoryState) => void;
@@ -66,12 +72,15 @@ export function PhoneShell({
     cursor: "pointer",
   };
   const unread = unreadCount(state);
-  const apps: { id: "messages" | "contacts" | "rent" | "inventory"; label: string; glyph: string; badge?: number }[] = [
-    { id: "messages", label: "Messages", glyph: "mail", badge: unread },
-    { id: "contacts", label: "Contacts", glyph: "person", badge: 0 },
-    { id: "rent", label: "Rent", glyph: "rent", badge: 0 },
-    { id: "inventory", label: "Inventory", glyph: "bag", badge: 0 },
+  const apps: { id: PhoneApp; label: string; glyph: string; badge?: number; color: string }[] = [
+    { id: "messages", label: "Messages", glyph: "mail", badge: unread, color: "#34C759" },
+    { id: "contacts", label: "Contacts", glyph: "person", badge: 0, color: "#8E8E93" },
+    { id: "rent", label: "Rent", glyph: "rent", badge: 0, color: "#34C759" },
+    { id: "inventory", label: "Inventory", glyph: "bag", badge: 0, color: "#8E8E93" },
+    { id: "news", label: "News", glyph: "news", badge: 0, color: "#0A84FF" },
+    { id: "calendar", label: "Calendar", glyph: "calendar", badge: 0, color: "#FF3B30" },
   ];
+  const dock = apps.slice(0, 4);
   return (
     <div
       role="dialog"
@@ -139,7 +148,7 @@ export function PhoneShell({
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginTop: 12 }}>
             {apps.map((item) => (
               <button key={item.id} type="button" onClick={() => onApp(item.id)} style={iconButton}>
-                <span style={{ ...iconFace, background: item.id === "rent" ? "#34C759" : item.id === "messages" ? "#34C759" : "#8E8E93", color: "#fff" }}>
+                <span style={{ ...iconFace, background: item.color, color: "#fff" }}>
                   <AppGlyph name={item.glyph} />
                   {item.badge ? <span style={badgeStyle}>{item.badge}</span> : null}
                 </span>
@@ -152,9 +161,9 @@ export function PhoneShell({
             </div>
           </div>
           <div style={{ marginTop: "auto", display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 10, background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.7)", borderRadius: 24, padding: 10 }}>
-            {apps.map((item) => (
+            {dock.map((item) => (
               <button key={`dock-${item.id}`} type="button" onClick={() => onApp(item.id)} style={iconButton}>
-                <span style={{ ...iconFace, background: item.id === "contacts" ? "#8E8E93" : "#34C759", color: "#fff" }}>
+                <span style={{ ...iconFace, background: item.color, color: "#fff" }}>
                   <AppGlyph name={item.glyph} />
                   {item.badge ? <span style={badgeStyle}>{item.badge}</span> : null}
                 </span>
@@ -172,6 +181,7 @@ export function PhoneShell({
           onBack={() => onApp("contacts")}
           onPhoto={() => setPhoto(contactId)}
           onStartCall={onStartCall}
+          onChange={onChange}
         />
       ) : null}
       {app === "messages" ? (
@@ -179,6 +189,8 @@ export function PhoneShell({
       ) : null}
       {app === "rent" ? <RentApp dark={dark} state={state} muted={muted} card={card} onChange={onChange} /> : null}
       {app === "inventory" ? <InventoryApp state={state} muted={muted} /> : null}
+      {app === "news" ? <NewsApp state={state} muted={muted} card={card} /> : null}
+      {app === "calendar" ? <CalendarApp dark={dark} state={state} muted={muted} card={card} /> : null}
       {app === "thread" && threadId ? (
         <ThreadView dark={dark} state={state} threadId={threadId} onChange={onChange} />
       ) : null}
@@ -243,9 +255,16 @@ function Contacts({
   if (state.met.length === 0) {
     return <p style={{ color: muted }}>You haven't met anyone yet. People show up here after you do.</p>;
   }
+  const favorites = new Set(state.favorites);
+  const people = [...state.met].sort((a, b) => {
+    const af = favorites.has(a) ? 0 : 1;
+    const bf = favorites.has(b) ? 0 : 1;
+    if (af !== bf) return af - bf;
+    return (PEOPLE[a as keyof typeof PEOPLE]?.name ?? a).localeCompare(PEOPLE[b as keyof typeof PEOPLE]?.name ?? b);
+  });
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
-      {state.met.map((id) => {
+      {people.map((id) => {
         const person = PEOPLE[id as keyof typeof PEOPLE];
         if (!person) return null;
         const bond = state.bonds[id] ?? startBond();
@@ -273,6 +292,7 @@ function ContactDetail({
   onBack,
   onPhoto,
   onStartCall,
+  onChange,
 }: {
   state: StoryState;
   contactId: string;
@@ -280,9 +300,9 @@ function ContactDetail({
   onBack: () => void;
   onPhoto: () => void;
   onStartCall: (who: string, kind: "chat" | "hangout") => void;
+  onChange: (next: StoryState) => void;
 }) {
   const person = PEOPLE[contactId as keyof typeof PEOPLE];
-  const [favorite, setFavorite] = useState(false);
   const [busy, setBusy] = useState<string | null>(null);
   const [calling, setCalling] = useState(false);
   if (!person) return null;
@@ -380,9 +400,11 @@ function ContactDetail({
         <div style={{ opacity: 0.7, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>Notes</div>
         <p style={{ margin: "6px 0 0" }}>{person.phone}</p>
       </div>
-      <button type="button" onClick={() => setFavorite((v) => !v)} style={{ ...glass, width: "100%", padding: "14px 16px", textAlign: "left", font: "inherit", cursor: "pointer" }}>
-        {favorite ? "In Favorites" : "Add to Favorites"}
+      <button type="button" onClick={() => onChange(toggleFavorite(state, contactId))} style={{ ...glass, width: "100%", padding: "14px 16px", textAlign: "left", font: "inherit", cursor: "pointer" }}>
+        {state.favorites.includes(contactId) ? "In Favorites" : "Add to Favorites"}
       </button>
+      {bond.track === "romance" ? <GiftBox state={state} who={contactId} onChange={onChange} /> : null}
+      {bond.track === "romance" || bond.status >= 1 ? <PlanBox state={state} who={contactId} onChange={onChange} /> : null}
     </div>
   );
 }
@@ -464,7 +486,8 @@ function ThreadView({
   }, [phase, threadId]);
   if (!person) return null;
   const open = [...mail].reverse().find((item) => item.who === threadId && item.replies?.length && !state.inbox[item.id]?.replyId);
-  const topics = textedToday(state, threadId) ? [] : topicsFor(threadId as keyof typeof PEOPLE, state.bonds[threadId] ?? startBond());
+  const replies = open?.replies?.filter((item) => !state.flags[`usedChoice:${open.id}:${item.id}`]) ?? [];
+  const topics = textedToday(state, threadId) ? [] : topicsFor(threadId as keyof typeof PEOPLE, state.bonds[threadId] ?? startBond(), state.flags);
   const live = lines[shown];
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
@@ -488,11 +511,11 @@ function ThreadView({
       ) : null}
       {phase === "done" ? (
         <>
-          {open?.replies?.map((item) => (
+          {replies.map((item) => (
             <button
               key={item.id}
               type="button"
-              onClick={() => onChange(replyToThread(readPerson(state, threadId), open.id, item.id))}
+              onClick={() => onChange(replyToThread(readPerson(state, threadId), open!.id, item.id))}
               style={sceneChoice(dark)}
             >
               {withTone(item.label, item)}
@@ -503,6 +526,14 @@ function ThreadView({
               {withTone(topic.label, topic)}
             </button>
           ))}
+          {!textedToday(state, threadId) && topics.length === 0 ? (
+            <>
+              <p style={{ margin: 0, color: mutedFrom(dark) }}>Nothing new to say today.</p>
+              <button type="button" onClick={() => onChange(startText(state, threadId, SMALL_TALK.id))} style={sceneChoice(dark)}>
+                {SMALL_TALK.label}
+              </button>
+            </>
+          ) : null}
         </>
       ) : null}
     </div>
@@ -585,6 +616,23 @@ function AppGlyph({ name }: { name: string }) {
     );
   }
   if (name === "rent") return <span style={{ fontSize: 22 }}>$</span>;
+  if (name === "news") {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M5 5h11v14H5z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M16 8h3v11H8" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M7.5 9h6M7.5 12h6M7.5 15h4" stroke="currentColor" strokeWidth="1.6" />
+      </svg>
+    );
+  }
+  if (name === "calendar") {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="4" y="5" width="16" height="15" rx="2" fill="none" stroke="currentColor" strokeWidth="1.8" />
+        <path d="M4 9h16M8 3v4M16 3v4" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
   return (
     <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
       <path d="M4 6h16v10H7l-3 3V6z" fill="none" stroke="currentColor" strokeWidth="1.8" />
@@ -630,6 +678,161 @@ function PersonGlyph() {
       <circle cx="12" cy="8" r="3.1" fill="currentColor" />
       <path d="M5.2 19.2c1.3-3.3 3.7-4.8 6.8-4.8s5.5 1.5 6.8 4.8" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" />
     </svg>
+  );
+}
+
+function GiftBox({ state, who, onChange }: { state: StoryState; who: string; onChange: (next: StoryState) => void }) {
+  const gifted = state.flags[`gifted:${who}:${state.month}-${state.day}`] === true;
+  const gifts = state.inventory.filter((row) => itemCategory(row.id) === "gift" && row.qty > 0);
+  const glass: CSSProperties = { background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 16, color: "#fff", width: "100%", padding: "14px 16px", textAlign: "left", font: "inherit" };
+  return (
+    <div style={{ ...glass, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ opacity: 0.7, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>Give gift</div>
+      {gifted ? <span>You already gave something today.</span> : null}
+      {!gifted && gifts.length === 0 ? <span>Nothing in the bag to give.</span> : null}
+      {!gifted
+        ? gifts.map((row) => (
+            <button key={row.id} type="button" onClick={() => onChange(giveGiftDaily(state, who, row.id))} style={{ ...glass, cursor: "pointer" }}>
+              {itemName(row.id)}
+            </button>
+          ))
+        : null}
+    </div>
+  );
+}
+
+const PLAN_PLACES = ["park", "library", "lantern", "cafe", "italian", "observatory", "shore", "orchard"];
+
+function slotOpen(state: StoryState, month: number, day: number, slot: TimeSlot): boolean {
+  const later = dayIndex(month, day) > dayIndex(state.month, state.day) || (month === state.month && day === state.day && SLOTS.indexOf(slot) > SLOTS.indexOf(state.slot));
+  return later && !shiftNow({ month, day, slot });
+}
+
+function futureDays(state: StoryState): { month: number; day: number }[] {
+  const out: { month: number; day: number }[] = [];
+  let cursor: { month: number; day: number } | null = { month: state.month, day: state.day };
+  while (cursor && out.length < 7) {
+    const here = cursor;
+    if ((["afternoon", "evening", "night"] as TimeSlot[]).some((slot) => slotOpen(state, here.month, here.day, slot))) out.push(here);
+    cursor = addDay(here.month, here.day);
+  }
+  return out;
+}
+
+function PlanBox({ state, who, onChange }: { state: StoryState; who: string; onChange: (next: StoryState) => void }) {
+  const days = futureDays(state);
+  const [place, setPlace] = useState(PLAN_PLACES[0]);
+  const [slot, setSlot] = useState<TimeSlot>("afternoon");
+  const [when, setWhen] = useState(0);
+  const day = days[Math.min(when, Math.max(0, days.length - 1))];
+  const glass: CSSProperties = { background: "rgba(255,255,255,0.14)", border: "1px solid rgba(255,255,255,0.18)", borderRadius: 16, color: "#fff", width: "100%", padding: "14px 16px", textAlign: "left", font: "inherit" };
+  if (!day) return null;
+  const free = slotOpen(state, day.month, day.day, slot);
+  return (
+    <div style={{ ...glass, display: "flex", flexDirection: "column", gap: 8 }}>
+      <div style={{ opacity: 0.7, fontSize: 12, letterSpacing: "0.06em", textTransform: "uppercase" }}>Plan a day</div>
+      <select value={place} onChange={(event) => setPlace(event.target.value)} style={{ font: "inherit", borderRadius: 8, padding: 6 }}>
+        {PLAN_PLACES.map((id) => (
+          <option key={id} value={id}>{locationById(id)?.name ?? id}</option>
+        ))}
+      </select>
+      <select value={when} onChange={(event) => setWhen(Number(event.target.value))} style={{ font: "inherit", borderRadius: 8, padding: 6 }}>
+        {days.map((item, index) => (
+          <option key={`${item.month}-${item.day}`} value={index}>{MONTH_LABEL[item.month]} {item.day}</option>
+        ))}
+      </select>
+      <select value={slot} onChange={(event) => setSlot(event.target.value as TimeSlot)} style={{ font: "inherit", borderRadius: 8, padding: 6 }}>
+        {(["afternoon", "evening", "night"] as TimeSlot[]).map((item) => (
+          <option key={item} value={item} disabled={!slotOpen(state, day.month, day.day, item)}>{SLOT_LABEL[item]}</option>
+        ))}
+      </select>
+      <button
+        type="button"
+        disabled={!free}
+        onClick={() => onChange(bookPlan(state, who, day.month, day.day, slot, place))}
+        style={{ ...glass, cursor: free ? "pointer" : "default", opacity: free ? 1 : 0.5 }}
+      >
+        {free ? "Set it" : "That time is a shift"}
+      </button>
+    </div>
+  );
+}
+
+function NewsApp({ state, muted, card }: { state: StoryState; muted: string; card: CSSProperties }) {
+  const items = newsUpTo(state.month, state.day);
+  if (items.length === 0) return <p style={{ color: muted }}>The paper hasn't landed yet.</p>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 12 }}>
+      {items.map((item) => (
+        <div key={item.id} style={{ ...card, cursor: "default" }}>
+          <strong>{item.title}</strong>
+          <span style={{ display: "block", color: muted, marginTop: 4 }}>{MONTH_LABEL[item.month]} {item.day}</span>
+          <p style={{ margin: "6px 0 0" }}>{item.body}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function CalendarApp({ state, muted, card }: { dark: boolean; state: StoryState; muted: string; card: CSSProperties }) {
+  const [month, setMonth] = useState(state.month);
+  const [day, setDay] = useState(state.day);
+  const dim = MONTH_DAYS[month] ?? 30;
+  const lead = WEEKDAYS.indexOf(weekdayOf(month, 1));
+  const cells = [...Array.from({ length: lead }, () => 0), ...Array.from({ length: dim }, (_, index) => index + 1)];
+  const shifts = scheduleForWeek(weekNumber(month, day)).filter((item) => item.weekday === weekdayOf(month, day));
+  const headlines = newsOn(month, day);
+  const plans = state.plans.filter((item) => item.month === month && item.day === day);
+  const rent = day === 1 && month >= 10;
+  const empty = shifts.length === 0 && headlines.length === 0 && plans.length === 0 && !rent;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 12 }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center" }}>
+        <button type="button" disabled={month <= 9} onClick={() => { setMonth(month - 1); setDay(1); }} style={textLink(muted)}>‹</button>
+        <strong>{MONTH_LABEL[month]}</strong>
+        <button type="button" disabled={month >= 12} onClick={() => { setMonth(month + 1); setDay(1); }} style={textLink(muted)}>›</button>
+      </div>
+      <div style={{ display: "grid", gridTemplateColumns: "repeat(7, 1fr)", gap: 4, textAlign: "center" }}>
+        {["M", "T", "W", "T", "F", "S", "S"].map((label, index) => (
+          <span key={`${label}-${index}`} style={{ color: muted, fontSize: 12 }}>{label}</span>
+        ))}
+        {cells.map((value, index) => (
+          <button
+            key={`${month}-${index}`}
+            type="button"
+            disabled={value === 0}
+            onClick={() => value > 0 && setDay(value)}
+            style={{
+              border: "none",
+              borderRadius: 8,
+              minHeight: 32,
+              background: value === day ? "#A8653A" : "transparent",
+              color: value === day ? "#fff" : "inherit",
+              font: "inherit",
+              cursor: value ? "pointer" : "default",
+            }}
+          >
+            {value || ""}
+          </button>
+        ))}
+      </div>
+      <div style={{ ...card, cursor: "default" }}>
+        <strong>{MONTH_LABEL[month]} {day}</strong>
+        {shifts.map((item) => (
+          <span key={item.slot} style={{ display: "block", marginTop: 6 }}>Work · {SLOT_LABEL[item.slot]}</span>
+        ))}
+        {rent ? <span style={{ display: "block", marginTop: 6 }}>Rent due</span> : null}
+        {headlines.map((item) => (
+          <span key={item.id} style={{ display: "block", marginTop: 6 }}>{item.title}</span>
+        ))}
+        {plans.map((item) => (
+          <span key={item.id} style={{ display: "block", marginTop: 6 }}>
+            {PEOPLE[item.who as keyof typeof PEOPLE]?.name ?? item.who} · {locationById(item.place)?.name ?? item.place} · {SLOT_LABEL[item.slot]}
+          </span>
+        ))}
+        {empty ? <span style={{ display: "block", color: muted, marginTop: 6 }}>Nothing on this day.</span> : null}
+      </div>
+    </div>
   );
 }
 
