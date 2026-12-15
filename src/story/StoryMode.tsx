@@ -2,6 +2,7 @@ import { useEffect, useState, type CSSProperties, type ReactNode } from "react";
 import { isImageScene, LOCATIONS, locationById, sceneLayers } from "./data/locations";
 import { asset } from "../game/asset";
 import { chatScript, hangoutScript } from "./data/calls";
+import { ACTION_LABEL, activityLabel } from "./data/hangout";
 import { itemCategory, itemName, shopItems } from "./data/items";
 import { meetingBeats } from "./data/meetings";
 import { marloweShiftVoice } from "./data/marlowe";
@@ -41,6 +42,12 @@ import {
   finishOuting,
   finishScene,
   giveGift,
+  giftHangout,
+  hangoutActions,
+  hangoutClosing,
+  hangoutOdds,
+  playHangout,
+  HANGOUT_ROUNDS,
   grant,
   leaveMall,
   openShop,
@@ -1246,6 +1253,77 @@ function CallView({
   const layers = loc ? sceneLayers(loc.scene) : undefined;
   const hangoutImage = { src: asset("art/backgrounds/bg_livingroom.webp"), alt: "The living room" };
   const speaker = call.who === "marlowe" || call.who === "wren" || call.who === "saoirse" || call.who === "vera" || call.who === "lucia" ? call.who : undefined;
+  if (hangout) {
+    const round = call.round ?? 0;
+    const mood = call.mood ?? 0;
+    const name = nameOf(call.who);
+    const closing = hangoutClosing(state);
+    const waiting =
+      mood >= 3 ? `${name} looks completely at ease.` : mood >= 1 ? `${name} seems comfortable.` : mood >= 0 ? `${name} waits to see what you do.` : `${name} has gone a little quiet.`;
+    const steps: BeatStep[] = reply
+      ? [{ text: reply, name }]
+      : call.ending
+        ? [{ text: closing, narration: true }]
+        : round === 0
+          ? [{ text: script.narration, narration: true }, { text: script.line, name }]
+          : [{ text: `${waiting} ${HANGOUT_ROUNDS - round} more to go tonight.`, narration: true }];
+    const oddsWord = (p: number) => (p >= 0.8 ? "Likely" : p >= 0.55 ? "Good odds" : p >= 0.35 ? "Risky" : "Long shot");
+    return (
+      <SceneStage
+        dark={dark}
+        image={hangoutImage}
+        placeholder={{ name: "Living room", from: "#E4D4EA", to: "#6A4A78" }}
+        speaker={speaker ? { who: speaker, expr: call.ending === "early" ? "awkward" : mood >= 3 ? "happy" : "neutral" } : undefined}
+        hud={<StoryHud state={state} unread={0} onMenu={onMenu} />}
+      >
+        <LineBox dark={dark} resetKey={`${call.who}:hangout:${round}:${call.ending ?? "open"}:${reply ?? "ask"}`} steps={steps}>
+          {reply ? (
+            <button type="button" onClick={() => setReply(null)} style={scenePrimary(dark)}>
+              Continue
+            </button>
+          ) : call.ending ? (
+            <button type="button" onClick={() => update(finishCall)} style={scenePrimary(dark)}>
+              {call.ending === "stay" ? "Turn in for the night" : "Say goodbye"}
+            </button>
+          ) : (
+            <>
+              {hangoutActions(state, call.who).map((action) => {
+                const label = action === "activity" ? activityLabel(call.who) : ACTION_LABEL[action];
+                return (
+                  <button
+                    key={action}
+                    type="button"
+                    onClick={() => {
+                      const result = playHangout(state, action);
+                      if (!result) return;
+                      setReply(result.text);
+                      update(() => result.state);
+                    }}
+                    style={sceneChoice(dark)}
+                  >
+                    {withTone(label, { flirt: action === "flirt" || action === "move" })} · {oddsWord(hangoutOdds(state, call.who, action))}
+                  </button>
+                );
+              })}
+              {gifts.map((row) => (
+                <button
+                  key={row.id}
+                  type="button"
+                  onClick={() => {
+                    setReply(`${name} takes the ${itemName(row.id)} and holds it like it matters.`);
+                    update((current) => giftHangout(current, row.id));
+                  }}
+                  style={sceneChoice(dark)}
+                >
+                  Give {itemName(row.id)}
+                </button>
+              ))}
+            </>
+          )}
+        </LineBox>
+      </SceneStage>
+    );
+  }
   return (
     <SceneStage
       dark={dark}

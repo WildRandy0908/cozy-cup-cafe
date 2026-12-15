@@ -144,7 +144,16 @@ export type StoryState = {
   plans: Plan[];
   /** Which apartment room is open when screen is room. */
   room?: "bath" | "living" | "kitchen" | "guest";
-  call?: { who: string; kind: "chat" | "hangout"; from: StoryScreen; placeId?: string };
+  call?: {
+    who: string;
+    kind: "chat" | "hangout";
+    from: StoryScreen;
+    placeId?: string;
+    /** Invite Over only: actions taken so far, running mood, and how the night ended. */
+    round?: number;
+    mood?: number;
+    ending?: "stay" | "leave" | "early";
+  };
   /** One continuous text thread per person. */
   chat: Record<string, ChatLine[]>;
   /** How many lines of each thread the player has already seen. */

@@ -89,6 +89,14 @@ Romanceable: Marlowe, Wren, Saoirse, Vera, Lucia. Ellis, Dana, and Mom stay on t
 
 Text topic `gate`: `friend` (Friend or any romance), `close` (Close Friend, or Exclusive and up), `flirty` (on the romance track), `dating` (Dating and up). Used topic ids are `usedText:<who>:<id>` and are not offered again.
 
+## Invite Over (hangout)
+
+Contact page, Invite Over. `beginCall(..., "hangout")` opens the call screen, which runs four rounds. Logic is in `logic.ts` (`playHangout`, `giftHangout`, `hangoutOdds`, `settleHangout`, `finishCall`), lines are in `src/story/data/hangout.ts`, the opening narration and decline text still come from `HANGOUT` in `calls.ts`. The old `choices` on those `HANGOUT` scripts are no longer used.
+
+Actions: Chat, Do an activity, Flirt, Make a move. Flirt and Move only show on the romance track. A gift also counts as one round. Odds are `base + per * affinity`, where affinity is `status*5 + level-1` on romance and `status*3 + level-1` on friendship, clamped to 8%–95% (`HANGOUT_RULES`). The roll is a hash of person, day, slot, round and action, so a reload cannot reroll a round. The buttons show Likely, Good odds, Risky, or Long shot.
+
+Mood starts at 0. Wins add 1/2/2/3 (chat/activity/flirt/move), losses subtract 1/1/1/2. Mood at or below -3 ends the night early: -3 bond points. After four rounds, mood 5 or more on the romance track at Dating or higher, in the evening or night slot, means they stay: +2 bond, and `finishCall` steps time to the next early morning with the dawn fade, and sets `stayed:<who>:<month>-<day>`. Otherwise they leave at the end of the evening (+1 bond if mood was 2 or more). `call.round`, `call.mood`, and `call.ending` are saved and sanitized in `save.ts`.
+
 ## Phone
 
 `Phone.tsx` is a fixed frame: width `min(390px, 100vw - 32px)`, height `min(740px, 100dvh - 32px)`. The frame does not grow with content. The inner area scrolls, except Messages and a thread, which keep their own headers fixed and scroll only the list.

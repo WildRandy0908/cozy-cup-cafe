@@ -106,7 +106,7 @@ export function sanitizeState(raw: unknown): StoryState | null {
     inventory?: unknown;
     chat?: Record<string, ChatLine[]>;
     shop?: string;
-    call?: { who?: string; kind?: string; from?: string; placeId?: string };
+    call?: { who?: string; kind?: string; from?: string; placeId?: string; round?: number; mood?: number; ending?: string };
     favorites?: string[];
     plans?: Plan[];
     room?: string;
@@ -260,6 +260,9 @@ export function sanitizeState(raw: unknown): StoryState | null {
             kind: s.call.kind,
             from: s.call.from === "bedroom" || s.call.from === "home" || s.call.from === "room" || s.call.from === "map" || s.call.from === "scene" ? s.call.from : "map",
             placeId: typeof s.call.placeId === "string" ? s.call.placeId : undefined,
+            round: s.call.kind === "hangout" && typeof s.call.round === "number" ? Math.max(0, Math.min(8, Math.floor(s.call.round))) : undefined,
+            mood: s.call.kind === "hangout" && typeof s.call.mood === "number" ? Math.max(-20, Math.min(20, Math.floor(s.call.mood))) : undefined,
+            ending: s.call.kind === "hangout" && (s.call.ending === "stay" || s.call.ending === "leave" || s.call.ending === "early") ? s.call.ending : undefined,
           }
         : undefined,
     shift: screen === "shift" ? shift : undefined,
