@@ -99,7 +99,7 @@ Skills: a level is `floor(xp / 5)`, max 10. In Invite Over, each level adds 2 po
 
 Activities: `src/story/data/activities.ts`. A place that costs time gives a visit `TIME_BUDGET` (3) units. Each activity costs 0, 1, or 2 units, and `visit.key` (`place:month-day-slot`) resets the count whenever the place or slot changes, so reloading cannot refill it. Heading back is what moves the clock. `limit: "day" | "slot"` uses a `act:<id>:...` flag. Home rooms (`home-bath`, `home-living`) cost 0 units and rely on `limit` only. `doActivity` and `activityBlock` do the work. To add one, add a row to `ACTIVITIES`. No other code needs to change.
 
-Items: `ITEM_USE` in `items.ts` is what a consumable does. The Inventory app has a Use button for those. The Status phone app shows needs and skills.
+Items: `ITEM_USE` in `items.ts` is what a consumable does. The Inventory app has a Use button for those. Needs show as a widget (`NeedsWidget` in `Phone.tsx`) above the app icons on the phone Home Screen. The Skills app (id `status`) shows skill levels.
 
 ## Invite Over (hangout)
 
@@ -113,7 +113,7 @@ Mood starts at 0. Wins add 1/2/2/3 (chat/activity/flirt/move), losses subtract 1
 
 `Phone.tsx` is a fixed frame: width `min(390px, 100vw - 32px)`, height `min(740px, 100dvh - 32px)`. The frame does not grow with content. The inner area scrolls, except Messages and a thread, which keep their own headers fixed and scroll only the list.
 
-Apps, in `PhoneApp` and the `apps` array: Messages, Contacts, Rent, Inventory (those four are the dock), News, Calendar, Photos, Status, Settings. The same union is copied on the `useState` in `StoryMode.tsx`. To add an app: extend both unions, add a glyph in `AppGlyph`, push an entry on `apps`, and render it in `PhoneShell`. If it should sit in the dock, put it in the first four.
+Apps, in `PhoneApp` and the `apps` array: Messages, Contacts, Rent, Inventory (those four are the dock), News, Calendar, Photos, Skills, Settings. The same union is copied on the `useState` in `StoryMode.tsx`. To add an app: extend both unions, add a glyph in `AppGlyph`, push an entry on `apps`, and render it in `PhoneShell`. If it should sit in the dock, put it in the first four.
 
 Settings (`phoneLook`) stores wallpaper (the original home gradient, plus harbor, dusk, linen), sent-bubble color, accent, and text size.
 
