@@ -9,6 +9,7 @@ import { meetingBeats } from "./data/meetings";
 import { momMail } from "./data/mom";
 import { SMALL_TALK, topicsFor } from "./data/topics";
 import { chatScript, hangoutScript } from "./data/calls";
+import { hangoutEnding, hangoutLine, isHangoutWho, type HangoutAction, type HangoutEnding } from "./data/hangout";
 import { GIFT_LIKES, addStack, itemById, itemCategory, takeStack } from "./data/items";
 import { giftThanks } from "./data/thanks";
 import { PHOTO_TEXTS, photoTextById } from "./data/photoTexts";
@@ -23,7 +24,7 @@ import { THREADS } from "./data/threads";
 import { WORK_EVENTS, workEventById } from "./data/work";
 import { fill } from "./pronouns";
 import { SLOTS, dayIndex, nextMoment, weekdayOf } from "./time";
-import type { ChatLine, DatedEvent, DropIn, PersonId, PhoneLook, Plan, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
+import type { Bond, ChatLine, DatedEvent, DropIn, PersonId, PhoneLook, Plan, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
 
 export const DEFAULT_PHONE: PhoneLook = {
   wallpaper: "gradient",
@@ -216,12 +217,106 @@ export function finishCall(state: StoryState): StoryState {
   const flags = { ...state.flags, [`called:${call.who}:${state.month}-${state.day}`]: true };
   const cleared = { ...state, flags, call: undefined };
   if (call.kind === "hangout") {
-    const stepped = step(cleared, "home");
+    let stepped = step(cleared, "home");
     if (stepped.screen === "ending") return stepped;
+    if (call.ending === "stay") {
+      const stayed = { ...stepped, flags: { ...stepped.flags, [`stayed:${call.who}:${state.month}-${state.day}`]: true } };
+      stepped = stayed;
+      for (let i = 0; i < 4 && stepped.slot !== "earlyMorning" && stepped.screen !== "ending"; i += 1) stepped = step(stepped, "home");
+      if (stepped.screen === "ending") return stepped;
+      return { ...stepped, screen: "bedroom", placeId: "home" };
+    }
     return { ...stepped, screen: "home", placeId: "home" };
   }
   const screen: StoryScreen = call.from === "call" || call.from === "shop" || call.from === "mall" ? "map" : call.from;
   return { ...cleared, screen, placeId: call.placeId };
+}
+
+/** Invite Over. Four things to do in an evening. Odds come from the relationship, the roll is fixed per round so a reload cannot reroll it. */
+export const HANGOUT_ROUNDS = 4;
+export const HANGOUT_STAY_MOOD = 5;
+export const HANGOUT_EARLY_MOOD = -3;
+export const HANGOUT_EARLY_PENALTY = -3;
+
+const HANGOUT_RULES: Record<HangoutAction, { base: number; per: number; win: number; lose: number; bond: number }> = {
+  chat: { base: 0.55, per: 0.03, win: 1, lose: -1, bond: 1 },
+  activity: { base: 0.5, per: 0.03, win: 2, lose: -1, bond: 1 },
+  flirt: { base: 0.25, per: 0.035, win: 2, lose: -1, bond: 2 },
+  move: { base: 0.1, per: 0.04, win: 3, lose: -2, bond: 2 },
+};
+
+function affinity(bond: Bond): number {
+  return bond.track === "romance" ? bond.status * 5 + (bond.level - 1) : bond.status * 3 + (bond.level - 1);
+}
+
+export function hangoutActions(state: StoryState, who: string): HangoutAction[] {
+  const bond = state.bonds[who] ?? startBond();
+  return bond.track === "romance" ? ["chat", "activity", "flirt", "move"] : ["chat", "activity"];
+}
+
+export function hangoutOdds(state: StoryState, who: string, action: HangoutAction): number {
+  const rule = HANGOUT_RULES[action];
+  const raw = rule.base + rule.per * affinity(state.bonds[who] ?? startBond());
+  return Math.min(0.95, Math.max(0.08, raw));
+}
+
+export function hangoutCanStay(state: StoryState, who: string): boolean {
+  const bond = state.bonds[who] ?? startBond();
+  return bond.track === "romance" && bond.status >= 2 && (state.slot === "evening" || state.slot === "night");
+}
+
+function seededRoll(key: string): number {
+  let h = 2166136261;
+  for (let i = 0; i < key.length; i += 1) {
+    h ^= key.charCodeAt(i);
+    h = Math.imul(h, 16777619);
+  }
+  return ((h >>> 0) % 10000) / 10000;
+}
+
+function settleHangout(state: StoryState, who: string, round: number, mood: number): StoryState {
+  const call = state.call;
+  if (!call) return state;
+  let ending: HangoutEnding | undefined;
+  if (mood <= HANGOUT_EARLY_MOOD) ending = "early";
+  else if (round >= HANGOUT_ROUNDS) ending = hangoutCanStay(state, who) && mood >= HANGOUT_STAY_MOOD ? "stay" : "leave";
+  let next: StoryState = state;
+  if (ending === "early") next = grant(next, who, HANGOUT_EARLY_PENALTY);
+  else if (ending === "stay") next = grant(next, who, 2);
+  else if (ending === "leave" && mood >= 2) next = grant(next, who, 1);
+  return { ...next, call: { ...call, round, mood, ending } };
+}
+
+export type HangoutResult = { state: StoryState; ok: boolean; text: string };
+
+export function playHangout(state: StoryState, action: HangoutAction): HangoutResult | null {
+  const call = state.call;
+  if (!call || call.kind !== "hangout" || call.ending || !isHangoutWho(call.who)) return null;
+  if (!hangoutActions(state, call.who).includes(action)) return null;
+  const round = call.round ?? 0;
+  const rule = HANGOUT_RULES[action];
+  const ok = seededRoll(`${call.who}|${state.month}|${state.day}|${state.slot}|${round}|${action}`) < hangoutOdds(state, call.who, action);
+  const moved = ok ? grant(state, call.who, rule.bond, action === "flirt" || action === "move") : state;
+  return {
+    state: settleHangout(moved, call.who, round + 1, (call.mood ?? 0) + (ok ? rule.win : rule.lose)),
+    ok,
+    text: hangoutLine(call.who, action, ok, round),
+  };
+}
+
+/** A gift counts as one of the four things to do. Liked gifts lift the mood more. */
+export function giftHangout(state: StoryState, itemId: string): StoryState {
+  const call = state.call;
+  if (!call || call.kind !== "hangout" || call.ending) return state;
+  const given = giveGift(state, call.who, itemId);
+  if (given === state) return state;
+  const liked = (GIFT_LIKES[call.who] ?? []).includes(itemId);
+  return settleHangout(given, call.who, (call.round ?? 0) + 1, (call.mood ?? 0) + (liked ? 2 : 1));
+}
+
+export function hangoutClosing(state: StoryState): string {
+  const call = state.call;
+  return call?.ending ? hangoutEnding(call.who, call.ending) : "";
 }
 
 export function buyItem(state: StoryState, id: string): StoryState {
