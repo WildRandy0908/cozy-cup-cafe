@@ -32,6 +32,14 @@ export const GIFT_LIKES: Record<string, string[]> = {
   lucia: ["blue-bouquet", "plush-bunny"],
 };
 
+/** What using a consumable does to your needs. */
+export const ITEM_USE: Record<string, Partial<Record<"energy" | "hunger" | "hygiene" | "fun", number>>> = {
+  pretzel: { hunger: 20, fun: 3 },
+  lemonade: { hunger: 5, energy: 5, fun: 4 },
+  "cafe-pastry": { hunger: 25, fun: 2 },
+  "home-meal": { hunger: 45, energy: 5, fun: 3 },
+};
+
 export function itemById(id: string): ItemDef | undefined {
   return ITEMS.find((item) => item.id === id);
 }

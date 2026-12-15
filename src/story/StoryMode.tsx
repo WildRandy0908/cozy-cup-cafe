@@ -3,6 +3,7 @@ import { isImageScene, LOCATIONS, locationById, sceneLayers } from "./data/locat
 import { asset } from "../game/asset";
 import { chatScript, hangoutScript } from "./data/calls";
 import { ACTION_LABEL, activityLabel } from "./data/hangout";
+import { TIME_BUDGET, activitiesFor } from "./data/activities";
 import { itemCategory, itemName, shopItems } from "./data/items";
 import { meetingBeats } from "./data/meetings";
 import { marloweShiftVoice } from "./data/marlowe";
@@ -41,6 +42,10 @@ import {
   finishEvent,
   finishOuting,
   finishScene,
+  activityBlock,
+  activityEffectText,
+  doActivity,
+  visitUsed,
   giveGift,
   giftHangout,
   hangoutActions,
@@ -425,7 +430,7 @@ function PlayScreen({
 }) {
   const [menu, setMenu] = useState(false);
   const [phone, setPhone] = useState(false);
-  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "settings">("home");
+  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings">("home");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
@@ -803,6 +808,7 @@ function PlaceScene({
   onMenu: () => void;
 }) {
   const loc = locationById(state.placeId);
+  const [didNote, setDidNote] = useState<string | null>(null);
   if (!loc) return null;
   const shift = loc.id === "cafe" ? shiftNow(state) : undefined;
   const people = peopleVisible(state, loc.id);
@@ -831,8 +837,8 @@ function PlaceScene({
     >
       <LineBox
         dark={dark}
-        resetKey={`${loc.id}:${talkPick?.id ?? "visit"}`}
-        steps={talkPick ? [{ text: talkPick.reply, name: talker?.name }] : asSteps(lines)}
+        resetKey={`${loc.id}:${talkPick?.id ?? "visit"}:${didNote ?? ""}`}
+        steps={didNote ? [{ text: didNote, narration: true }] : talkPick ? [{ text: talkPick.reply, name: talker?.name }] : asSteps(lines)}
       >
         {talker && !talkPick
           ? TALKS[talker.id]?.map((choice) => (
@@ -841,9 +847,35 @@ function PlaceScene({
               </button>
             ))
           : (
-            <button type="button" onClick={onDone} style={scenePrimary(dark)}>
-              {loc.costsTime ? "Head back" : "Done"}
-            </button>
+            <>
+              {loc.costsTime
+                ? activitiesFor(loc.id).map((def) => {
+                    const block = activityBlock(state, def);
+                    return (
+                      <button
+                        key={def.id}
+                        type="button"
+                        disabled={block !== null}
+                        onClick={() => {
+                          const result = doActivity(state, def.id);
+                          if (!result) return;
+                          setDidNote(`${result.text} (${activityEffectText(def)})`);
+                          update(() => result.state);
+                        }}
+                        style={sceneChoice(dark)}
+                      >
+                        {def.label}
+                        {def.cost ? ` · ${def.cost} of ${TIME_BUDGET}` : ""}
+                        {def.money && def.money < 0 ? ` · $${-def.money}` : ""}
+                        {block ? ` · ${block}` : ""}
+                      </button>
+                    );
+                  })
+                : null}
+              <button type="button" onClick={onDone} style={scenePrimary(dark)}>
+                {loc.costsTime ? `Head back · ${Math.max(0, TIME_BUDGET - visitUsed(state))} of ${TIME_BUDGET} time left` : "Done"}
+              </button>
+            </>
           )}
         {visiting && !talkPick ? (
           <>
@@ -1716,15 +1748,36 @@ function RoomView({
           type="button"
           disabled={cooked}
           onClick={() => {
-            setDone("You cook a simple plate and pack it away.");
+            setDone("You cook a simple plate and pack it away. (Cooking +1)");
             update(cookMeal);
           }}
           style={sceneChoice(dark)}
         >
           {cooked ? "Already cooked" : look.action}
         </button>
+      ) : room === "bath" || room === "living" ? (
+        activitiesFor(`home-${room}`).map((def) => {
+          const block = activityBlock(state, def);
+          return (
+            <button
+              key={def.id}
+              type="button"
+              disabled={block !== null}
+              onClick={() => {
+                const result = doActivity(state, def.id);
+                if (!result) return;
+                setDone(`${result.text} (${activityEffectText(def)})`);
+                update(() => result.state);
+              }}
+              style={sceneChoice(dark)}
+            >
+              {def.label}
+              {block ? ` · ${block}` : ""}
+            </button>
+          );
+        })
       ) : (
-        <button type="button" onClick={() => setDone(room === "living" ? "You watch until the light changes. Nothing urgent happens." : room === "bath" ? "You wash up. The day feels a little cleaner." : "You straighten the quilt and leave the room ready.")} style={sceneChoice(dark)}>
+        <button type="button" onClick={() => setDone("You straighten the quilt and leave the room ready.")} style={sceneChoice(dark)}>
           {look.action}
         </button>
       )}

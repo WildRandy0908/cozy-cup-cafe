@@ -1,4 +1,5 @@
 import { startBond } from "./data/bonds";
+import { NEED_IDS, SKILL_IDS, START_NEEDS, START_SKILLS } from "./data/needs";
 import { LOCATIONS } from "./data/locations";
 import { meetingBeats } from "./data/meetings";
 import { LEGACY_SHIFT_IDS, shiftById } from "./data/shifts";
@@ -113,6 +114,9 @@ export function sanitizeState(raw: unknown): StoryState | null {
     chatSeen?: Record<string, number>;
     outbox?: OutboxItem[];
     photos?: SavedPhoto[];
+    needs?: Record<string, unknown>;
+    skills?: Record<string, unknown>;
+    visit?: { key?: unknown; used?: unknown };
     phoneLook?: PhoneLook;
   };
   if (s.v !== 1 && s.v !== 2) return null;
@@ -246,6 +250,9 @@ export function sanitizeState(raw: unknown): StoryState | null {
     chatSeen: cleanSeen(s.chatSeen),
     outbox: cleanOutbox(s.outbox),
     photos: cleanPhotos(s.photos),
+    needs: cleanNeeds(s.needs),
+    skills: cleanSkills(s.skills),
+    visit: cleanVisit(s.visit),
     phoneLook: cleanPhone(s.phoneLook),
     screen,
     placeId: screen === "home" || screen === "room" || screen === "bedroom" ? "home" : screen === "scene" || screen === "shift" || screen === "meeting" || screen === "outing" || screen === "date" || screen === "mall" || screen === "shop" || screen === "call" ? placeId ?? (screen === "mall" || screen === "shop" ? "mall" : screen === "date" ? "orchard" : "cafe") : undefined,
@@ -386,6 +393,33 @@ function cleanPhotos(raw: unknown): StoryState["photos"] {
     });
   }
   return photos.slice(0, 60);
+}
+
+function cleanNeeds(raw: unknown): StoryState["needs"] {
+  const out = { ...START_NEEDS };
+  if (!raw || typeof raw !== "object") return out;
+  for (const id of NEED_IDS) {
+    const value = (raw as Record<string, unknown>)[id];
+    if (typeof value === "number" && Number.isFinite(value)) out[id] = Math.max(0, Math.min(100, Math.round(value)));
+  }
+  return out;
+}
+
+function cleanSkills(raw: unknown): StoryState["skills"] {
+  const out = { ...START_SKILLS };
+  if (!raw || typeof raw !== "object") return out;
+  for (const id of SKILL_IDS) {
+    const value = (raw as Record<string, unknown>)[id];
+    if (typeof value === "number" && Number.isFinite(value)) out[id] = Math.max(0, Math.min(500, Math.floor(value)));
+  }
+  return out;
+}
+
+function cleanVisit(raw: unknown): StoryState["visit"] {
+  if (!raw || typeof raw !== "object") return undefined;
+  const visit = raw as { key?: unknown; used?: unknown };
+  if (typeof visit.key !== "string" || typeof visit.used !== "number" || !Number.isFinite(visit.used)) return undefined;
+  return { key: visit.key.slice(0, 60), used: Math.max(0, Math.min(9, Math.floor(visit.used))) };
 }
 
 function cleanPhone(raw: unknown): PhoneLook {

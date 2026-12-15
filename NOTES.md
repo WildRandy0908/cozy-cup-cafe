@@ -89,6 +89,18 @@ Romanceable: Marlowe, Wren, Saoirse, Vera, Lucia. Ellis, Dana, and Mom stay on t
 
 Text topic `gate`: `friend` (Friend or any romance), `close` (Close Friend, or Exclusive and up), `flirty` (on the romance track), `dating` (Dating and up). Used topic ids are `usedText:<who>:<id>` and are not offered again.
 
+## Needs, skills, and activities
+
+State: `needs` (`energy`, `hunger`, `hygiene`, `fun`, each 0–100), `skills` (`fitness`, `reading`, `music`, `cooking`, `charm`, as XP), and `visit` (`{ key, used }`, see below). Numbers and labels are in `src/story/data/needs.ts`. `sanitizeState` defaults all three when missing, so older saves load.
+
+Decay: `step()` in `logic.ts` calls `decayNeeds`, so every slot that passes costs `DECAY` points (energy 10, hunger 10, hygiene 4, fun 6). `sleep()` refills energy (+80 from night, +25 at other slots). A stay-the-night invite refills +70. A need under `LOW_NEED` (25) is "low": skill XP from activities is halved (rounded down), and each low need takes 6 points off Invite Over odds. Nothing else punishes low needs yet.
+
+Skills: a level is `floor(xp / 5)`, max 10. In Invite Over, each level adds 2 points of odds: the Activity action uses the person's skill (`HANGOUT_SKILL` in `logic.ts`: Marlowe and Lucia cooking, Wren reading, Saoirse music, Vera fitness), everything else uses Charm.
+
+Activities: `src/story/data/activities.ts`. A place that costs time gives a visit `TIME_BUDGET` (3) units. Each activity costs 0, 1, or 2 units, and `visit.key` (`place:month-day-slot`) resets the count whenever the place or slot changes, so reloading cannot refill it. Heading back is what moves the clock. `limit: "day" | "slot"` uses a `act:<id>:...` flag. Home rooms (`home-bath`, `home-living`) cost 0 units and rely on `limit` only. `doActivity` and `activityBlock` do the work. To add one, add a row to `ACTIVITIES`. No other code needs to change.
+
+Items: `ITEM_USE` in `items.ts` is what a consumable does. The Inventory app has a Use button for those. The Status phone app shows needs and skills.
+
 ## Invite Over (hangout)
 
 Contact page, Invite Over. `beginCall(..., "hangout")` opens the call screen, which runs four rounds. Logic is in `logic.ts` (`playHangout`, `giftHangout`, `hangoutOdds`, `settleHangout`, `finishCall`), lines are in `src/story/data/hangout.ts`, the opening narration and decline text still come from `HANGOUT` in `calls.ts`. The old `choices` on those `HANGOUT` scripts are no longer used.
@@ -101,7 +113,7 @@ Mood starts at 0. Wins add 1/2/2/3 (chat/activity/flirt/move), losses subtract 1
 
 `Phone.tsx` is a fixed frame: width `min(390px, 100vw - 32px)`, height `min(740px, 100dvh - 32px)`. The frame does not grow with content. The inner area scrolls, except Messages and a thread, which keep their own headers fixed and scroll only the list.
 
-Apps, in `PhoneApp` and the `apps` array: Messages, Contacts, Rent, Inventory (those four are the dock), News, Calendar, Photos, Settings. The same union is copied on the `useState` in `StoryMode.tsx`. To add an app: extend both unions, add a glyph in `AppGlyph`, push an entry on `apps`, and render it in `PhoneShell`. If it should sit in the dock, put it in the first four.
+Apps, in `PhoneApp` and the `apps` array: Messages, Contacts, Rent, Inventory (those four are the dock), News, Calendar, Photos, Status, Settings. The same union is copied on the `useState` in `StoryMode.tsx`. To add an app: extend both unions, add a glyph in `AppGlyph`, push an entry on `apps`, and render it in `PhoneShell`. If it should sit in the dock, put it in the first four.
 
 Settings (`phoneLook`) stores wallpaper (the original home gradient, plus harbor, dusk, linen), sent-bubble color, accent, and text size.
 
