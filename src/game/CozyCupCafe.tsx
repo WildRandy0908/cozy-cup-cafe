@@ -628,7 +628,7 @@ function ClosePortrait({ character, expr, date }: { character: Character; expr: 
   );
 }
 
-// Full-screen, softly blurred scene background from the existing background assets.
+// Full-screen, sharp scene background from the existing background assets.
 function FullscreenBackdrop({ bg, dark }: { bg: Bg; dark: boolean }) {
   const scene = BACKGROUNDS[bg];
   const backdrop = (
@@ -645,7 +645,6 @@ function FullscreenBackdrop({ bg, dark }: { bg: Bg; dark: boolean }) {
           transform: "translateX(-50%)",
           height: "106%",
           aspectRatio: "16 / 9",
-          filter: "blur(3px)",
         }}
       >
         {backdrop}
@@ -664,7 +663,7 @@ function FullscreenBackdrop({ bg, dark }: { bg: Bg; dark: boolean }) {
 }
 
 
-// Her normal café picture, as in Chapter 1 with nothing on top: the blurred café scene and her close-up portrait.
+// Her normal café picture, as in Chapter 1 with nothing on top: the café scene and her close-up portrait.
 function CafeScene({ character, dark, full }: { character: Character; dark: boolean; full: boolean }) {
   return (
     <div style={{ position: "relative", width: "100%", height: "100%", overflow: "hidden", backgroundColor: "#3A2418" }}>
@@ -2324,7 +2323,6 @@ function PlanetBackdrop({ bg, dark }: { bg: Ch3Bg; dark: boolean }) {
           transform: "translateX(-50%)",
           height: "106%",
           aspectRatio: "16 / 9",
-          filter: "blur(3px)",
         }}
       >
         <img src={scene.src} alt="" style={{ display: "block", width: "100%", height: "100%", objectFit: "cover" }} />

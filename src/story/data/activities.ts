@@ -35,9 +35,10 @@ export const ACTIVITIES: ActivityDef[] = [
   { id: "library-novel", place: "library", label: "Read a novel by the window", cost: 1, text: "You get a chapter in before the light moves off the page.", needs: { energy: 3, fun: 10 }, skill: "reading", xp: 1 },
   { id: "library-atlas", place: "library", label: "Browse the atlas shelves", cost: 1, text: "You trace a coastline with one finger and find a town you have never heard of.", needs: { fun: 6 }, skill: "reading", xp: 1 },
 
-  { id: "gym-lift", place: "gym", label: "Lift weights", cost: 2, text: "You work through a set you can barely finish and then do one more.", needs: { energy: -20, hunger: -8, hygiene: -10, fun: 4 }, skill: "fitness", xp: 2 },
-  { id: "gym-cardio", place: "gym", label: "Ride the bike", cost: 1, text: "Twenty minutes with the radio too loud. You feel looser afterward.", needs: { energy: -10, hunger: -5, hygiene: -6, fun: 3 }, skill: "fitness", xp: 1 },
-  { id: "gym-shower", place: "gym", label: "Take a shower", cost: 1, text: "Hot water, a clean towel, and nobody rushing you.", needs: { hygiene: 45, energy: 3 }, limit: "day" },
+  { id: "gym-fullbody", place: "gym", label: "Work out: Full Body", cost: 2, text: "Squats, rows, presses, and a finisher you regret halfway through. You leave the floor shaking and a lot stronger.", needs: { energy: -28, hygiene: -16 }, skill: "fitness", xp: 3 },
+  { id: "gym-normal", place: "gym", label: "Work out: Normal", cost: 2, text: "A steady session. You pick a few lifts, hit your numbers, and stop before it turns ugly.", needs: { energy: -18, hygiene: -10 }, skill: "fitness", xp: 2 },
+  { id: "gym-cardio", place: "gym", label: "Work out: Cardio", cost: 1, text: "Twenty minutes on the bike with the radio too loud. You feel looser and barely sweat through your shirt.", needs: { energy: -8, hygiene: -5 }, skill: "fitness", xp: 1 },
+  { id: "gym-shower", place: "gym", label: "Take a shower", cost: 1, text: "Hot water, a clean towel, and nobody rushing you.", needs: { hygiene: 45, energy: 3 }, limit: "slot" },
 
   { id: "laundromat-wash", place: "laundromat", label: "Do your laundry", cost: 2, text: "You load the washer, wait, fold. Everything you own smells like warm cotton.", needs: { hygiene: 35, fun: -3 } },
   { id: "laundromat-paperbacks", place: "laundromat", label: "Read the free paperbacks", cost: 1, text: "There is a shelf of swollen paperbacks. You pick one with a cracked spine and get through a few pages.", needs: { fun: 6 }, skill: "reading", xp: 1 },

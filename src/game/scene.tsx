@@ -3,7 +3,7 @@ import { asset } from "./asset";
 import { theme } from "./theme";
 
 /**
- * The full-screen date layout from chapter mode: a blurred background, a
+ * The full-screen date layout from chapter mode: a sharp background, a
  * close-up sprite, and a dialogue dock. Story mode imports this so it does
  * not invent a second look. Chapter mode keeps its own copy of these pieces.
  */
@@ -151,7 +151,7 @@ export function SceneStage({
   figure?: { src: string; alt: string };
   hud?: ReactNode;
   overlay?: ReactNode;
-  /** Map screens keep the photo sharp. Story scenes keep the chapter blur. */
+  /** Map screens use a lighter overlay. Backgrounds are never blurred. */
   sharp?: boolean;
   onSkip?: () => void;
   children: ReactNode;
@@ -185,7 +185,6 @@ export function SceneStage({
               transform: "translateX(-50%)",
               height: "106%",
               aspectRatio: "16 / 9",
-              filter: sharp ? "none" : "blur(3px)",
             }}
           >
             <img
