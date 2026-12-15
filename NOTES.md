@@ -99,6 +99,8 @@ Skills: a level is `floor(xp / 5)`, max 10. In Invite Over, each level adds 2 po
 
 Activities: `src/story/data/activities.ts`. A place that costs time gives a visit `TIME_BUDGET` (3) units. Each activity costs 0, 1, or 2 units, and `visit.key` (`place:month-day-slot`) resets the count whenever the place or slot changes, so reloading cannot refill it. Heading back is what moves the clock. `limit: "day" | "slot"` uses a `act:<id>:...` flag. Home rooms (`home-bath`, `home-living`) cost 0 units and rely on `limit` only. `doActivity` and `activityBlock` do the work. To add one, add a row to `ACTIVITIES`. No other code needs to change.
 
+Gym: three workouts (Full Body, Normal, Cardio) trade fitness XP for Energy and Hygiene (3 XP for -28 and -16, 2 XP for -18 and -10, 1 XP for -8 and -5), and the gym shower can be used once per visit slot.
+
 Items: `ITEM_USE` in `items.ts` is what a consumable does. The Inventory app has a Use button for those. Needs show as a widget (`NeedsWidget` in `Phone.tsx`) above the app icons on the phone Home Screen. The Skills app (id `status`) shows skill levels.
 
 ## Invite Over (hangout)
