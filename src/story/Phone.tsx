@@ -5,7 +5,7 @@ import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
-import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, textedToday, toggleFavorite, unreadCount, weekNumber } from "./logic";
+import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, textedToday, toggleFavorite, togglePhotoFavorite, deletePhoto, unreadCount, weekNumber } from "./logic";
 import { chatScript, hangoutScript } from "./data/calls";
 import { itemCategory, itemName } from "./data/items";
 import { locationById } from "./data/locations";
@@ -1057,10 +1057,29 @@ function TypingDots() {
   );
 }
 
+function photoDay(photo: { month: number; day: number }, now: { month: number; day: number }): string {
+  const diff = dayIndex(now.month, now.day) - dayIndex(photo.month, photo.day);
+  if (diff === 0) return "Today";
+  if (diff === 1) return "Yesterday";
+  return `${MONTH_LABEL[photo.month] ?? "?"} ${photo.day}`;
+}
+
 function PhotosApp({ state, muted, onChange }: { state: StoryState; muted: string; onChange: (next: StoryState) => void }) {
-  const [open, setOpen] = useState<string | null>(null);
+  const [viewIds, setViewIds] = useState<string[] | null>(null);
+  const [current, setCurrent] = useState<string | null>(null);
+  const [album, setAlbum] = useState<"all" | "favorites">("all");
   const [note, setNote] = useState<string | null>(null);
-  const photo = state.photos.find((item) => item.id === open);
+  const shown = album === "favorites" ? state.photos.filter((item) => item.favorite) : state.photos;
+  const tab = (id: "all" | "favorites", label: string) => (
+    <button
+      type="button"
+      aria-pressed={album === id}
+      onClick={() => setAlbum(id)}
+      style={{ flex: 1, borderRadius: 14, border: album === id ? "2px solid currentColor" : "1px solid rgba(128,128,128,0.4)", background: album === id ? "rgba(196,122,58,0.18)" : "transparent", color: "inherit", font: "inherit", padding: "6px 10px", cursor: "pointer" }}
+    >
+      {label}
+    </button>
+  );
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 10, marginTop: 8 }}>
       <button
@@ -1078,19 +1097,175 @@ function PhotosApp({ state, muted, onChange }: { state: StoryState; muted: strin
         Take photo
       </button>
       {note ? <p style={{ margin: 0, color: muted }}>{note}</p> : null}
-      {state.photos.length === 0 ? <p style={{ color: muted }}>No photos yet.</p> : null}
+      <div style={{ display: "flex", gap: 6 }}>
+        {tab("all", "All Photos")}
+        {tab("favorites", "Favorites")}
+      </div>
+      {shown.length === 0 ? <p style={{ color: muted }}>{album === "favorites" ? "No favorites yet. Open a photo and tap the heart." : "No photos yet."}</p> : null}
       <div style={{ display: "grid", gridTemplateColumns: "repeat(3, 1fr)", gap: 4 }}>
-        {state.photos.map((item) => (
-          <button key={item.id} type="button" onClick={() => setOpen(item.id)} style={{ padding: 0, border: "none", background: "#111", aspectRatio: "1", cursor: "pointer", position: "relative" }}>
+        {shown.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-label={item.alt}
+            onClick={() => {
+              setViewIds(shown.map((entry) => entry.id));
+              setCurrent(item.id);
+            }}
+            style={{ padding: 0, border: "none", background: "#111", aspectRatio: "1", cursor: "pointer", position: "relative" }}
+          >
             <img src={item.src} alt={item.alt} style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+            {item.favorite ? <span aria-hidden="true" style={{ position: "absolute", left: 4, bottom: 2, color: "#fff", fontSize: 14, textShadow: "0 1px 3px rgba(0,0,0,0.8)" }}>♥</span> : null}
           </button>
         ))}
       </div>
-      {photo ? (
-        <button type="button" onClick={() => setOpen(null)} aria-label="Close photo" style={{ position: "fixed", inset: 0, zIndex: 50, border: "none", background: "#000", padding: 24, cursor: "pointer" }}>
-          <img src={photo.src} alt={photo.alt} style={{ width: "100%", height: "100%", objectFit: "contain" }} />
-          {photo.sprite ? <img src={photo.sprite} alt="" style={{ position: "absolute", left: "50%", bottom: 24, transform: "translateX(-50%)", height: "46%", width: "auto" }} /> : null}
+      {viewIds && current ? (
+        <PhotoViewer
+          state={state}
+          ids={viewIds}
+          current={current}
+          onCurrent={setCurrent}
+          onClose={() => {
+            setViewIds(null);
+            setCurrent(null);
+          }}
+          onChange={onChange}
+        />
+      ) : null}
+    </div>
+  );
+}
+
+function PhotoViewer({
+  state,
+  ids,
+  current,
+  onCurrent,
+  onClose,
+  onChange,
+}: {
+  state: StoryState;
+  ids: string[];
+  current: string;
+  onCurrent: (id: string) => void;
+  onClose: () => void;
+  onChange: (next: StoryState) => void;
+}) {
+  const [confirming, setConfirming] = useState(false);
+  const startX = useRef<number | null>(null);
+  const strip = useRef<HTMLDivElement | null>(null);
+  const items = ids.map((id) => state.photos.find((item) => item.id === id)).filter((item): item is NonNullable<typeof item> => Boolean(item));
+  const index = Math.max(0, items.findIndex((item) => item.id === current));
+  const photo = items[index];
+  const go = (step: number) => {
+    const target = items[index + step];
+    if (target) {
+      setConfirming(false);
+      onCurrent(target.id);
+    }
+  };
+  useEffect(() => {
+    if (!photo) onClose();
+  }, [photo]);
+  useEffect(() => {
+    const onKey = (event: KeyboardEvent) => {
+      if (event.key === "ArrowLeft") go(-1);
+      if (event.key === "ArrowRight") go(1);
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  });
+  useEffect(() => {
+    const node = strip.current?.querySelector<HTMLElement>('[aria-current="true"]');
+    node?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [current]);
+  if (!photo) return null;
+  const round: CSSProperties = { width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(60,60,64,0.9)", color: "#fff", fontSize: 22, cursor: "pointer", display: "flex", alignItems: "center", justifyContent: "center", padding: 0 };
+  const remove = () => {
+    const after = items[index + 1] ?? items[index - 1];
+    onChange(deletePhoto(state, photo.id));
+    setConfirming(false);
+    if (after) onCurrent(after.id);
+    else onClose();
+  };
+  return (
+    <div role="dialog" aria-label="Photo" style={{ position: "fixed", inset: 0, zIndex: 50, background: "#000", color: "#fff", display: "flex", flexDirection: "column", fontFamily: theme.font.family }}>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 12px 8px" }}>
+        <button type="button" aria-label="Back to photos" onClick={onClose} style={round}>
+          ‹
         </button>
+        <div style={{ background: "rgba(60,60,64,0.9)", borderRadius: 22, padding: "6px 22px", textAlign: "center", lineHeight: 1.2 }}>
+          <div style={{ fontWeight: 600, fontSize: 16 }}>{photoDay(photo, state)}</div>
+          <div style={{ fontSize: 13, opacity: 0.85 }}>{CLOCK_FACE[photo.slot] ?? SLOT_LABEL[photo.slot]}</div>
+        </div>
+        <span style={{ width: 44 }} />
+      </div>
+      <div
+        onPointerDown={(event) => {
+          startX.current = event.clientX;
+        }}
+        onPointerUp={(event) => {
+          if (startX.current === null) return;
+          const dx = event.clientX - startX.current;
+          startX.current = null;
+          if (dx > 50) go(-1);
+          else if (dx < -50) go(1);
+        }}
+        onPointerCancel={() => {
+          startX.current = null;
+        }}
+        style={{ flex: "1 1 auto", minHeight: 0, position: "relative", touchAction: "pan-y", userSelect: "none" }}
+      >
+        <img src={photo.src} alt={photo.alt} draggable={false} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+        {photo.sprite ? <img src={photo.sprite} alt="" draggable={false} style={{ position: "absolute", left: "50%", bottom: 0, transform: "translateX(-50%)", height: "46%", width: "auto" }} /> : null}
+      </div>
+      <div ref={strip} style={{ flex: "0 0 auto", display: "flex", gap: 4, overflowX: "auto", padding: "8px 12px" }}>
+        {items.map((item) => (
+          <button
+            key={item.id}
+            type="button"
+            aria-label={item.alt}
+            aria-current={item.id === photo.id ? "true" : undefined}
+            onClick={() => {
+              setConfirming(false);
+              onCurrent(item.id);
+            }}
+            style={{ flex: "0 0 auto", width: 40, height: 52, padding: 0, border: item.id === photo.id ? "2px solid #fff" : "2px solid transparent", borderRadius: 4, background: "#111", cursor: "pointer", overflow: "hidden", opacity: item.id === photo.id ? 1 : 0.65 }}
+          >
+            <img src={item.src} alt="" style={{ width: "100%", height: "100%", objectFit: "cover" }} />
+          </button>
+        ))}
+      </div>
+      <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "8px 16px 18px" }}>
+        <span style={{ width: 52 }} />
+        <button
+          type="button"
+          aria-label={photo.favorite ? "Remove from Favorites" : "Add to Favorites"}
+          aria-pressed={Boolean(photo.favorite)}
+          onClick={() => onChange(togglePhotoFavorite(state, photo.id))}
+          style={{ ...round, width: 64, borderRadius: 26, color: photo.favorite ? "#FF4D6D" : "#fff", fontSize: 28 }}
+        >
+          {photo.favorite ? "♥" : "♡"}
+        </button>
+        <button type="button" aria-label="Delete photo" onClick={() => setConfirming(true)} style={{ ...round, width: 52, height: 52, borderRadius: 26, fontSize: 20 }}>
+          <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 11v6M14 11v6" />
+          </svg>
+        </button>
+      </div>
+      {confirming ? (
+        <div style={{ position: "absolute", inset: 0, background: "rgba(0,0,0,0.6)", display: "flex", alignItems: "center", justifyContent: "center", padding: 24 }}>
+          <div style={{ background: "#2C2C2E", borderRadius: 16, padding: 18, width: "min(300px, 100%)", display: "flex", flexDirection: "column", gap: 10, textAlign: "center" }}>
+            <strong>Delete this photo?</strong>
+            <span style={{ color: "#C7C7CC", fontSize: 14 }}>It will be removed from All Photos and Favorites.</span>
+            <button type="button" onClick={remove} style={{ border: "none", borderRadius: 12, padding: "10px 12px", background: "#FF3B30", color: "#fff", font: "inherit", cursor: "pointer" }}>
+              Delete
+            </button>
+            <button type="button" onClick={() => setConfirming(false)} style={{ border: "none", borderRadius: 12, padding: "10px 12px", background: "#3A3A3C", color: "#fff", font: "inherit", cursor: "pointer" }}>
+              Cancel
+            </button>
+          </div>
+        </div>
       ) : null}
     </div>
   );

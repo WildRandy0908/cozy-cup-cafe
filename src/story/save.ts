@@ -376,6 +376,7 @@ function cleanPhotos(raw: unknown): StoryState["photos"] {
       src: photo.src.slice(0, 180),
       alt: typeof photo.alt === "string" ? photo.alt.slice(0, 160) : "Photo",
       sprite: typeof photo.sprite === "string" && !photo.sprite.startsWith("data:") ? photo.sprite.slice(0, 180) : undefined,
+      favorite: photo.favorite === true ? true : undefined,
       month: photo.month,
       day: photo.day,
       slot: photo.slot,
