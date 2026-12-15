@@ -101,6 +101,8 @@ Activities: `src/story/data/activities.ts`. A place that costs time gives a visi
 
 Gym: three workouts (Full Body, Normal, Cardio) trade fitness XP for Energy and Hygiene (3 XP for -28 and -16, 2 XP for -18 and -10, 1 XP for -8 and -5), and the gym shower can be used once per visit slot.
 
+Visit flow: opening a place can start a first-meeting scene, a date, or an outing (random event). Finishing a meeting or outing now lands on the place scene (`screen: "scene"`), where the activities are, and Head back is the only thing that moves the clock. Dates still end the visit on their own.
+
 Items: `ITEM_USE` in `items.ts` is what a consumable does. The Inventory app has a Use button for those. Needs show as a widget (`NeedsWidget` in `Phone.tsx`) above the app icons on the phone Home Screen. The Skills app (id `status`) shows skill levels.
 
 ## Invite Over (hangout)
