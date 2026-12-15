@@ -121,7 +121,7 @@ export function PhoneShell({
     { id: "news", label: "News", glyph: "news", badge: 0, color: "#0A84FF" },
     { id: "calendar", label: "Calendar", glyph: "calendar", badge: 0, color: "#FF3B30" },
     { id: "photos", label: "Photos", glyph: "photos", badge: 0, color: "#FF9F0A" },
-    { id: "status", label: "Status", glyph: "heart", badge: 0, color: "#FF2D55" },
+    { id: "status", label: "Skills", glyph: "heart", badge: 0, color: "#FF2D55" },
     { id: "settings", label: "Settings", glyph: "settings", badge: 0, color: "#8E8E93" },
   ];
   const dock = apps.slice(0, 4);
@@ -193,6 +193,7 @@ export function PhoneShell({
       <style>{`@keyframes cozy-type { 0%, 80%, 100% { opacity: 0.25; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-2px); } }`}</style>
       {app === "home" ? (
         <div style={{ display: "flex", flexDirection: "column", minHeight: "100%" }}>
+          <NeedsWidget state={state} dark={dark} />
           <div style={{ display: "grid", gridTemplateColumns: "repeat(4, 1fr)", gap: 14, marginTop: 12 }}>
             {apps.map((item) => (
               <button key={item.id} type="button" onClick={() => onApp(item.id)} style={iconButton}>
@@ -801,32 +802,44 @@ function InventoryApp({ state, muted, onChange }: { state: StoryState; muted: st
   );
 }
 
+function NeedsWidget({ state, dark }: { state: StoryState; dark: boolean }) {
+  const low = lowNeeds(state);
+  return (
+    <div
+      role="group"
+      aria-label="Needs"
+      style={{ background: dark ? "rgba(255,255,255,0.08)" : "rgba(255,255,255,0.7)", borderRadius: 20, padding: "10px 12px", marginTop: 12, color: "inherit" }}
+    >
+      <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "8px 14px" }}>
+        {NEED_IDS.map((id) => {
+          const value = state.needs[id];
+          const isLow = value < LOW_NEED;
+          return (
+            <div key={id}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 12 }}>
+                <span>{isLow ? NEED_LOW_WORD[id] : NEED_LABEL[id]}</span>
+                <span style={{ opacity: 0.7 }}>{value}</span>
+              </div>
+              <div style={{ height: 7, borderRadius: 4, background: "rgba(128,128,128,0.28)", overflow: "hidden", marginTop: 3 }}>
+                <div style={{ width: `${value}%`, height: "100%", background: isLow ? "#E5484D" : "#34C759" }} />
+              </div>
+            </div>
+          );
+        })}
+      </div>
+      {low.length ? <p style={{ margin: "8px 0 0", fontSize: 11, opacity: 0.75 }}>Low needs halve what you learn and cost you odds when someone is over.</p> : null}
+    </div>
+  );
+}
+
 function StatusApp({ state, muted, card }: { state: StoryState; muted: string; card: CSSProperties }) {
   const bar = (value: number, color: string) => (
     <div style={{ height: 8, borderRadius: 4, background: "rgba(128,128,128,0.25)", overflow: "hidden" }}>
       <div style={{ width: `${value}%`, height: "100%", background: color }} />
     </div>
   );
-  const low = lowNeeds(state);
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
-      <div style={{ ...card, cursor: "default" }}>
-        <strong>Needs</strong>
-        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
-          {NEED_IDS.map((id) => (
-            <div key={id}>
-              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
-                <span>{NEED_LABEL[id]}</span>
-                <span style={{ color: muted }}>{state.needs[id] < LOW_NEED ? `${NEED_LOW_WORD[id]} · ` : ""}{state.needs[id]}</span>
-              </div>
-              {bar(state.needs[id], state.needs[id] < LOW_NEED ? "#E5484D" : "#34C759")}
-            </div>
-          ))}
-        </div>
-        <p style={{ margin: "10px 0 0", color: muted, fontSize: 13 }}>
-          {low.length ? "Low needs halve what you learn and cost you odds when someone is over. Eat from Inventory, shower, watch something, or sleep." : "Needs fall as the day goes. Sleeping from night refills Energy."}
-        </p>
-      </div>
       <div style={{ ...card, cursor: "default" }}>
         <strong>Skills</strong>
         <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
