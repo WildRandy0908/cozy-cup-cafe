@@ -341,6 +341,16 @@ export function takePhoto(state: StoryState): StoryState {
   return { ...state, photos: [...state.photos, { id, src: shot.src, alt: shot.alt, sprite: shot.sprite, month: state.month, day: state.day, slot: state.slot }] };
 }
 
+export function togglePhotoFavorite(state: StoryState, id: string): StoryState {
+  if (!state.photos.some((photo) => photo.id === id)) return state;
+  return { ...state, photos: state.photos.map((photo) => (photo.id === id ? { ...photo, favorite: photo.favorite ? undefined : true } : photo)) };
+}
+
+export function deletePhoto(state: StoryState, id: string): StoryState {
+  if (!state.photos.some((photo) => photo.id === id)) return state;
+  return { ...state, photos: state.photos.filter((photo) => photo.id !== id) };
+}
+
 export function buyPastry(state: StoryState): StoryState {
   const key = `pastry:${state.month}-${state.day}-${state.slot}`;
   if (state.flags[key] || state.money < 3) return state;

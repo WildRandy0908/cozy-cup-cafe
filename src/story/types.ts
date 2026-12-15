@@ -98,6 +98,7 @@ export type SavedPhoto = {
   src: string;
   alt: string;
   sprite?: string;
+  favorite?: boolean;
   month: number;
   day: number;
   slot: TimeSlot;
