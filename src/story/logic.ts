@@ -598,7 +598,8 @@ export function finishOuting(state: StoryState): StoryState {
   const cleared = { ...state, outing: undefined };
   if (state.placeId === "mall") return { ...cleared, screen: "mall" };
   if (loc && !loc.costsTime) return { ...cleared, screen: loc.id === "home" ? "home" : "map", placeId: loc.id === "home" ? "home" : undefined };
-  return step(cleared, "map");
+  // The event is part of the visit. Carry on to the place so its activities are reachable. Heading back moves the clock.
+  return { ...cleared, screen: "scene" };
 }
 
 export function chooseDate(state: StoryState, index: number): StoryState {
@@ -741,7 +742,7 @@ export function advanceMeeting(state: StoryState): StoryState {
   if (meeting.then === "shift") return startShift(cleared);
   const loc = locationById(state.placeId);
   if (loc && !loc.costsTime) return { ...cleared, screen: "map", placeId: undefined };
-  return step(cleared, "map");
+  return { ...cleared, screen: "scene" };
 }
 
 export function chooseTalk(state: StoryState, who: PersonId, choiceId: string): StoryState {
