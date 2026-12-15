@@ -5,9 +5,10 @@ import { theme } from "../game/theme";
 import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
-import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, textedToday, toggleFavorite, togglePhotoFavorite, deletePhoto, unreadCount, weekNumber } from "./logic";
+import { LOW_NEED, MAX_SKILL_LEVEL, NEED_IDS, NEED_LABEL, NEED_LOW_WORD, SKILL_BLURB, SKILL_IDS, SKILL_LABEL, XP_PER_LEVEL, skillLevelOf } from "./data/needs";
+import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, lowNeeds, useItem, textedToday, toggleFavorite, togglePhotoFavorite, deletePhoto, unreadCount, weekNumber } from "./logic";
 import { chatScript, hangoutScript } from "./data/calls";
-import { itemCategory, itemName } from "./data/items";
+import { ITEM_USE, itemCategory, itemName } from "./data/items";
 import { locationById } from "./data/locations";
 import { newsOn, newsUpTo } from "./data/news";
 import { scheduleForWeek } from "./data/shifts";
@@ -27,7 +28,7 @@ const CLOCK: Record<string, string> = {
 };
 import type { StoryState } from "./types";
 
-type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "settings";
+type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings";
 
 const BUBBLE: Record<PhoneLook["bubble"], string> = {
   blue: "#0A84FF",
@@ -120,6 +121,7 @@ export function PhoneShell({
     { id: "news", label: "News", glyph: "news", badge: 0, color: "#0A84FF" },
     { id: "calendar", label: "Calendar", glyph: "calendar", badge: 0, color: "#FF3B30" },
     { id: "photos", label: "Photos", glyph: "photos", badge: 0, color: "#FF9F0A" },
+    { id: "status", label: "Status", glyph: "heart", badge: 0, color: "#FF2D55" },
     { id: "settings", label: "Settings", glyph: "settings", badge: 0, color: "#8E8E93" },
   ];
   const dock = apps.slice(0, 4);
@@ -235,7 +237,8 @@ export function PhoneShell({
         </div>
       ) : null}
       {app === "rent" ? <RentApp dark={dark} state={state} muted={muted} card={card} onChange={onChange} /> : null}
-      {app === "inventory" ? <InventoryApp state={state} muted={muted} /> : null}
+      {app === "inventory" ? <InventoryApp state={state} muted={muted} onChange={onChange} /> : null}
+      {app === "status" ? <StatusApp state={state} muted={muted} card={card} /> : null}
       {app === "news" ? <NewsApp state={state} muted={muted} card={card} /> : null}
       {app === "calendar" ? <CalendarApp dark={dark} state={state} muted={muted} card={card} /> : null}
       {app === "photos" ? <PhotosApp state={state} muted={muted} onChange={onChange} /> : null}
@@ -768,7 +771,7 @@ function PortraitViewer({ id, onClose }: { id: string; onClose: () => void }) {
   );
 }
 
-function InventoryApp({ state, muted }: { state: StoryState; muted: string }) {
+function InventoryApp({ state, muted, onChange }: { state: StoryState; muted: string; onChange: (next: StoryState) => void }) {
   const groups: { id: "gift" | "consumable" | "other"; label: string }[] = [
     { id: "gift", label: "Gifts" },
     { id: "consumable", label: "Consumables" },
@@ -782,7 +785,14 @@ function InventoryApp({ state, muted }: { state: StoryState; muted: string }) {
           <div key={group.id}>
             <strong>{group.label}</strong>
             {rows.length === 0 ? <p style={{ color: muted, margin: "4px 0 0" }}>Nothing here yet.</p> : rows.map((row) => (
-              <p key={row.id} style={{ margin: "4px 0 0" }}>{itemName(row.id)} × {row.qty}</p>
+              <div key={row.id} style={{ margin: "4px 0 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
+                <span>{itemName(row.id)} × {row.qty}</span>
+                {group.id === "consumable" && ITEM_USE[row.id] ? (
+                  <button type="button" onClick={() => onChange(useItem(state, row.id))} style={{ borderRadius: 12, border: "1px solid rgba(128,128,128,0.4)", background: "transparent", color: "inherit", font: "inherit", padding: "2px 12px", cursor: "pointer" }}>
+                    Use
+                  </button>
+                ) : null}
+              </div>
             ))}
           </div>
         );
@@ -791,8 +801,64 @@ function InventoryApp({ state, muted }: { state: StoryState; muted: string }) {
   );
 }
 
+function StatusApp({ state, muted, card }: { state: StoryState; muted: string; card: CSSProperties }) {
+  const bar = (value: number, color: string) => (
+    <div style={{ height: 8, borderRadius: 4, background: "rgba(128,128,128,0.25)", overflow: "hidden" }}>
+      <div style={{ width: `${value}%`, height: "100%", background: color }} />
+    </div>
+  );
+  const low = lowNeeds(state);
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 8 }}>
+      <div style={{ ...card, cursor: "default" }}>
+        <strong>Needs</strong>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+          {NEED_IDS.map((id) => (
+            <div key={id}>
+              <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                <span>{NEED_LABEL[id]}</span>
+                <span style={{ color: muted }}>{state.needs[id] < LOW_NEED ? `${NEED_LOW_WORD[id]} · ` : ""}{state.needs[id]}</span>
+              </div>
+              {bar(state.needs[id], state.needs[id] < LOW_NEED ? "#E5484D" : "#34C759")}
+            </div>
+          ))}
+        </div>
+        <p style={{ margin: "10px 0 0", color: muted, fontSize: 13 }}>
+          {low.length ? "Low needs halve what you learn and cost you odds when someone is over. Eat from Inventory, shower, watch something, or sleep." : "Needs fall as the day goes. Sleeping from night refills Energy."}
+        </p>
+      </div>
+      <div style={{ ...card, cursor: "default" }}>
+        <strong>Skills</strong>
+        <div style={{ display: "flex", flexDirection: "column", gap: 8, marginTop: 8 }}>
+          {SKILL_IDS.map((id) => {
+            const xp = state.skills[id] ?? 0;
+            const level = skillLevelOf(xp);
+            return (
+              <div key={id}>
+                <div style={{ display: "flex", justifyContent: "space-between", fontSize: 14 }}>
+                  <span>{SKILL_LABEL[id]}</span>
+                  <span style={{ color: muted }}>{level >= MAX_SKILL_LEVEL ? "Level 10 (max)" : `Level ${level}`}</span>
+                </div>
+                {bar(level >= MAX_SKILL_LEVEL ? 100 : ((xp % XP_PER_LEVEL) / XP_PER_LEVEL) * 100, "#0A84FF")}
+                <div style={{ color: muted, fontSize: 12, marginTop: 2 }}>{SKILL_BLURB[id]}</div>
+              </div>
+            );
+          })}
+        </div>
+      </div>
+    </div>
+  );
+}
+
 function AppGlyph({ name }: { name: string }) {
   if (name === "person") return <PersonGlyph />;
+  if (name === "heart") {
+    return (
+      <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill="none" stroke="currentColor" strokeWidth="1.8" />
+      </svg>
+    );
+  }
   if (name === "bag") {
     return (
       <svg width="26" height="26" viewBox="0 0 24 24" aria-hidden="true">

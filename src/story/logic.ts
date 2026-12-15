@@ -9,8 +9,10 @@ import { meetingBeats } from "./data/meetings";
 import { momMail } from "./data/mom";
 import { SMALL_TALK, topicsFor } from "./data/topics";
 import { chatScript, hangoutScript } from "./data/calls";
+import { TIME_BUDGET, activityById, type ActivityDef } from "./data/activities";
+import { DECAY, LOW_NEED, NEED_IDS, NEED_LABEL, SKILL_LABEL, START_NEEDS, START_SKILLS, skillLevelOf } from "./data/needs";
 import { hangoutEnding, hangoutLine, isHangoutWho, type HangoutAction, type HangoutEnding } from "./data/hangout";
-import { GIFT_LIKES, addStack, itemById, itemCategory, takeStack } from "./data/items";
+import { GIFT_LIKES, ITEM_USE, addStack, itemById, itemCategory, takeStack } from "./data/items";
 import { giftThanks } from "./data/thanks";
 import { PHOTO_TEXTS, photoTextById } from "./data/photoTexts";
 import { asset } from "../game/asset";
@@ -24,7 +26,7 @@ import { THREADS } from "./data/threads";
 import { WORK_EVENTS, workEventById } from "./data/work";
 import { fill } from "./pronouns";
 import { SLOTS, dayIndex, nextMoment, weekdayOf } from "./time";
-import type { Bond, ChatLine, DatedEvent, DropIn, PersonId, PhoneLook, Plan, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
+import type { Bond, ChatLine, DatedEvent, DropIn, NeedId, PersonId, SkillId, PhoneLook, Plan, Player, ShiftDef, StoryScreen, StoryState, TimeSlot } from "./types";
 
 export const DEFAULT_PHONE: PhoneLook = {
   wallpaper: "gradient",
@@ -57,6 +59,8 @@ export function freshState(player: Player): StoryState {
     chatSeen: {},
     outbox: [],
     photos: [],
+    needs: { ...START_NEEDS },
+    skills: { ...START_SKILLS },
     phoneLook: { ...DEFAULT_PHONE },
     screen: "bedroom",
   };
@@ -156,7 +160,17 @@ function step(state: StoryState, screen: StoryState["screen"]): StoryState {
       shift: undefined,
     };
   }
-  return noteLateRent({ ...marked, ...n, screen, placeId: undefined, shift: undefined });
+  return decayNeeds(noteLateRent({ ...marked, ...n, screen, placeId: undefined, shift: undefined }));
+}
+
+function clampNeed(value: number): number {
+  return Math.max(0, Math.min(100, Math.round(value)));
+}
+
+function decayNeeds(state: StoryState): StoryState {
+  const needs = { ...state.needs };
+  for (const id of NEED_IDS) needs[id] = clampNeed(needs[id] - DECAY[id]);
+  return { ...state, needs };
 }
 
 export function shiftDue(state: StoryState): boolean {
@@ -168,7 +182,9 @@ export const SHIFT_BLOCK = "You're on the schedule. Go to the café and work the
 
 export function sleep(state: StoryState): StoryState {
   if (shiftDue(state)) return state;
-  return step(state, "bedroom");
+  const rest = state.slot === "night" ? 80 : 25;
+  const next = step(state, "bedroom");
+  return { ...next, needs: { ...next.needs, energy: clampNeed(next.needs.energy + rest) } };
 }
 
 export function goToMap(state: StoryState): StoryState {
@@ -224,7 +240,7 @@ export function finishCall(state: StoryState): StoryState {
       stepped = stayed;
       for (let i = 0; i < 4 && stepped.slot !== "earlyMorning" && stepped.screen !== "ending"; i += 1) stepped = step(stepped, "home");
       if (stepped.screen === "ending") return stepped;
-      return { ...stepped, screen: "bedroom", placeId: "home" };
+      return { ...stepped, screen: "bedroom", placeId: "home", needs: { ...stepped.needs, energy: clampNeed(stepped.needs.energy + 70) } };
     }
     return { ...stepped, screen: "home", placeId: "home" };
   }
@@ -245,6 +261,19 @@ const HANGOUT_RULES: Record<HangoutAction, { base: number; per: number; win: num
   move: { base: 0.1, per: 0.04, win: 3, lose: -2, bond: 2 },
 };
 
+const HANGOUT_SKILL: Record<string, SkillId> = { marlowe: "cooking", wren: "reading", saoirse: "music", vera: "fitness", lucia: "cooking" };
+const HANGOUT_SKILL_STEP = 0.02;
+const HANGOUT_LOW_NEED = 0.06;
+
+/** Each level in the right skill adds two points of odds. Activity uses their favorite skill. Everything else uses Charm. */
+export function hangoutSkillFor(who: string, action: HangoutAction): SkillId {
+  return action === "activity" ? HANGOUT_SKILL[who] ?? "charm" : "charm";
+}
+
+function hangoutSkillBonus(state: StoryState, who: string, action: HangoutAction): number {
+  return HANGOUT_SKILL_STEP * skillLevel(state, hangoutSkillFor(who, action));
+}
+
 function affinity(bond: Bond): number {
   return bond.track === "romance" ? bond.status * 5 + (bond.level - 1) : bond.status * 3 + (bond.level - 1);
 }
@@ -256,7 +285,7 @@ export function hangoutActions(state: StoryState, who: string): HangoutAction[] 
 
 export function hangoutOdds(state: StoryState, who: string, action: HangoutAction): number {
   const rule = HANGOUT_RULES[action];
-  const raw = rule.base + rule.per * affinity(state.bonds[who] ?? startBond());
+  const raw = rule.base + rule.per * affinity(state.bonds[who] ?? startBond()) + hangoutSkillBonus(state, who, action) - HANGOUT_LOW_NEED * lowNeeds(state).length;
   return Math.min(0.95, Math.max(0.08, raw));
 }
 
@@ -455,7 +484,7 @@ export function buyPastry(state: StoryState): StoryState {
 export function cookMeal(state: StoryState): StoryState {
   const key = `cooked:${state.month}-${state.day}-${state.slot}`;
   if (state.flags[key]) return state;
-  return { ...state, inventory: addStack(state.inventory, "home-meal"), flags: { ...state.flags, [key]: true } };
+  return applyEffects({ ...state, inventory: addStack(state.inventory, "home-meal"), flags: { ...state.flags, [key]: true } }, { skill: "cooking", xp: 1 });
 }
 
 const PLAN_PLACES = new Set(["park", "library", "lantern", "cafe", "italian", "observatory", "shore", "orchard"]);
@@ -1029,4 +1058,85 @@ export function replyToThread(state: StoryState, threadId: string, replyId: stri
     flags,
     inbox: { ...granted.inbox, [threadId]: { replyId, read: true } },
   };
+}
+
+
+/* Needs, skills, and things to do at a place. */
+
+export function skillLevel(state: StoryState, id: SkillId): number {
+  return skillLevelOf(state.skills[id] ?? 0);
+}
+
+export function lowNeeds(state: StoryState): NeedId[] {
+  return NEED_IDS.filter((id) => state.needs[id] < LOW_NEED);
+}
+
+function applyEffects(state: StoryState, eff: { needs?: Partial<Record<NeedId, number>>; skill?: SkillId; xp?: number }): StoryState {
+  const needs = { ...state.needs };
+  for (const id of NEED_IDS) {
+    const delta = eff.needs?.[id];
+    if (delta) needs[id] = clampNeed(needs[id] + delta);
+  }
+  const skills = { ...state.skills };
+  if (eff.skill && eff.xp) {
+    const tired = state.needs.energy < LOW_NEED;
+    skills[eff.skill] = (skills[eff.skill] ?? 0) + (tired ? Math.floor(eff.xp / 2) : eff.xp);
+  }
+  return { ...state, needs, skills };
+}
+
+export function visitKey(state: StoryState): string {
+  return `${state.placeId ?? "-"}:${state.month}-${state.day}-${state.slot}`;
+}
+
+export function visitUsed(state: StoryState): number {
+  return state.visit && state.visit.key === visitKey(state) ? state.visit.used : 0;
+}
+
+function limitFlag(state: StoryState, def: ActivityDef): string | null {
+  if (def.limit === "day") return `act:${def.id}:${state.month}-${state.day}`;
+  if (def.limit === "slot") return `act:${def.id}:${state.month}-${state.day}-${state.slot}`;
+  return null;
+}
+
+/** Why an activity cannot be done right now, or null when it can. */
+export function activityBlock(state: StoryState, def: ActivityDef): string | null {
+  const flag = limitFlag(state, def);
+  if (flag && state.flags[flag]) return def.limit === "day" ? "done today" : "done for now";
+  if (def.money && def.money < 0 && state.money < -def.money) return "can't afford";
+  if (def.cost > 0 && visitUsed(state) + def.cost > TIME_BUDGET) return "no time left";
+  return null;
+}
+
+export function activityEffectText(def: ActivityDef): string {
+  const parts: string[] = [];
+  for (const id of NEED_IDS) {
+    const delta = def.needs?.[id];
+    if (delta) parts.push(`${NEED_LABEL[id]} ${delta > 0 ? "+" : ""}${delta}`);
+  }
+  if (def.skill && def.xp) parts.push(`${SKILL_LABEL[def.skill]} +${def.xp}`);
+  if (def.money) parts.push(`${def.money < 0 ? "-" : "+"}$${Math.abs(def.money)}`);
+  if (def.item) parts.push(itemById(def.item)?.name ?? def.item);
+  return parts.join(", ");
+}
+
+export function doActivity(state: StoryState, id: string): { state: StoryState; text: string } | null {
+  const def = activityById(id);
+  if (!def) return null;
+  const here = state.screen === "room" ? `home-${state.room}` : state.screen === "scene" ? state.placeId : undefined;
+  if (def.place !== here || activityBlock(state, def)) return null;
+  let next = applyEffects(state, def);
+  if (def.money) next = { ...next, money: Math.max(0, next.money + def.money) };
+  if (def.item) next = { ...next, inventory: addStack(next.inventory, def.item) };
+  const flag = limitFlag(next, def);
+  if (flag) next = { ...next, flags: { ...next.flags, [flag]: true } };
+  if (def.cost > 0) next = { ...next, visit: { key: visitKey(next), used: visitUsed(next) + def.cost } };
+  const tired = state.needs.energy < LOW_NEED && def.skill && def.xp ? " You are too tired to take much in." : "";
+  return { state: next, text: `${def.text}${tired}` };
+}
+
+export function useItem(state: StoryState, id: string): StoryState {
+  const eff = ITEM_USE[id];
+  if (!eff || !state.inventory.some((row) => row.id === id && row.qty > 0)) return state;
+  return applyEffects({ ...state, inventory: takeStack(state.inventory, id) }, { needs: eff });
 }

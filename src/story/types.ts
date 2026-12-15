@@ -93,6 +93,9 @@ export type PhoneLook = {
 };
 
 /** A saved picture. `src` and `sprite` are public asset paths, not image bytes. */
+export type NeedId = "energy" | "hunger" | "hygiene" | "fun";
+export type SkillId = "fitness" | "reading" | "music" | "cooking" | "charm";
+
 export type SavedPhoto = {
   id: string;
   src: string;
@@ -161,6 +164,12 @@ export type StoryState = {
   /** Thank-you texts and new incoming lines waiting to appear. */
   outbox: OutboxItem[];
   photos: SavedPhoto[];
+  /** 0 to 100. They fall as the clock moves and are refilled by eating, washing, resting, and sleeping. */
+  needs: Record<NeedId, number>;
+  /** Experience points per skill. Level is derived in data/needs.ts. */
+  skills: Record<SkillId, number>;
+  /** Time spent so far on the current visit. The key resets it when the place or slot changes. */
+  visit?: { key: string; used: number };
   phoneLook: PhoneLook;
   screen: StoryScreen;
   placeId?: string;
