@@ -484,7 +484,8 @@ export function buyPastry(state: StoryState): StoryState {
 export function cookMeal(state: StoryState): StoryState {
   const key = `cooked:${state.month}-${state.day}-${state.slot}`;
   if (state.flags[key]) return state;
-  return applyEffects({ ...state, inventory: addStack(state.inventory, "home-meal"), flags: { ...state.flags, [key]: true } }, { skill: "cooking", xp: 1 });
+  // Cook it and eat it right away. Nothing goes into the inventory.
+  return applyEffects({ ...state, flags: { ...state.flags, [key]: true } }, { needs: ITEM_USE["home-meal"], skill: "cooking", xp: 1 });
 }
 
 const PLAN_PLACES = new Set(["park", "library", "lantern", "cafe", "italian", "observatory", "shore", "orchard"]);
@@ -1134,6 +1135,13 @@ export function doActivity(state: StoryState, id: string): { state: StoryState; 
   if (def.cost > 0) next = { ...next, visit: { key: visitKey(next), used: visitUsed(next) + def.cost } };
   const tired = state.needs.energy < LOW_NEED && def.skill && def.xp ? " You are too tired to take much in." : "";
   return { state: next, text: `${def.text}${tired}` };
+}
+
+/** Throw away one of an item, or the whole stack. */
+export function discardItem(state: StoryState, id: string, all: boolean): StoryState {
+  const row = state.inventory.find((entry) => entry.id === id);
+  if (!row) return state;
+  return { ...state, inventory: all ? state.inventory.filter((entry) => entry.id !== id) : takeStack(state.inventory, id) };
 }
 
 export function useItem(state: StoryState, id: string): StoryState {
