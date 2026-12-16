@@ -89,6 +89,8 @@ Romanceable: Marlowe, Wren, Saoirse, Vera, Lucia. Ellis, Dana, and Mom stay on t
 
 Text topic `gate`: `friend` (Friend or any romance), `close` (Close Friend, or Exclusive and up), `flirty` (on the romance track), `dating` (Dating and up). Used topic ids are `usedText:<who>:<id>` and are not offered again.
 
+City map pins are emoji only (`pin` in `data/locations.ts`). The text name is still the button's aria-label and shows in the panel when a place is selected. Unvisited places show `?`. These emoji are the one exception to the no-emoji rule, which is for character text.
+
 ## Needs, skills, and activities
 
 State: `needs` (`energy`, `hunger`, `hygiene`, `fun`, each 0–100), `skills` (`fitness`, `reading`, `music`, `cooking`, `charm`, as XP), and `visit` (`{ key, used }`, see below). Numbers and labels are in `src/story/data/needs.ts`. `sanitizeState` defaults all three when missing, so older saves load.
