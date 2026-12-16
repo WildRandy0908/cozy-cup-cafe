@@ -103,6 +103,8 @@ Gym: three workouts (Full Body, Normal, Cardio) trade fitness XP for Energy and 
 
 Visit flow: opening a place can start a first-meeting scene, a date, or an outing (random event). Finishing a meeting or outing now lands on the place scene (`screen: "scene"`), where the activities are, and Head back is the only thing that moves the clock. Dates still end the visit on their own.
 
+Cooking: `cookMeal` eats the meal right away (the `home-meal` effects from `ITEM_USE`), once per slot, and nothing goes into the inventory. The `home-meal` item still exists so older saves that hold one can use it. The Inventory app can delete one or a whole stack (`discardItem`).
+
 Items: `ITEM_USE` in `items.ts` is what a consumable does. The Inventory app has a Use button for those. Needs show as a widget (`NeedsWidget` in `Phone.tsx`) above the app icons on the phone Home Screen. The Skills app (id `status`) shows skill levels.
 
 ## Invite Over (hangout)

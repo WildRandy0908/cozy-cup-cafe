@@ -491,6 +491,7 @@ function PlayScreen({
           update(sleep);
         }}
         onMap={() => update(goToMap)}
+        onRooms={() => update((current) => ({ ...current, screen: "home", placeId: "home", room: undefined }))}
         onPhone={openPhone}
         onMenu={() => setMenu(true)}
       />
@@ -630,6 +631,7 @@ function Bedroom({
   unread,
   onSleep,
   onMap,
+  onRooms,
   onPhone,
   onMenu,
 }: {
@@ -638,6 +640,7 @@ function Bedroom({
   unread: number;
   onSleep: () => void;
   onMap: () => void;
+  onRooms: () => void;
   onPhone: () => void;
   onMenu: () => void;
 }) {
@@ -658,6 +661,9 @@ function Bedroom({
       <LineBox dark={dark} resetKey={`${state.slot}:${lines.join("|")}`} steps={lines.map((text) => ({ text, narration: true }))}>
         <button type="button" onClick={onSleep} style={scenePrimary(dark)}>
           {sleepLabel}
+        </button>
+        <button type="button" onClick={onRooms} style={sceneChoice(dark)}>
+          Other rooms
         </button>
         <button type="button" onClick={onMap} style={sceneChoice(dark)}>
           Go out
@@ -1748,7 +1754,7 @@ function RoomView({
           type="button"
           disabled={cooked}
           onClick={() => {
-            setDone("You cook a simple plate and pack it away. (Cooking +1)");
+            setDone("You cook a simple plate and eat it at the counter. (Hunger +45, Energy +5, Fun +3, Cooking +1)");
             update(cookMeal);
           }}
           style={sceneChoice(dark)}

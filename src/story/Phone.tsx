@@ -6,7 +6,7 @@ import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
 import { LOW_NEED, MAX_SKILL_LEVEL, NEED_IDS, NEED_LABEL, NEED_LOW_WORD, SKILL_BLURB, SKILL_IDS, SKILL_LABEL, XP_PER_LEVEL, skillLevelOf } from "./data/needs";
-import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, lowNeeds, useItem, textedToday, toggleFavorite, togglePhotoFavorite, deletePhoto, unreadCount, weekNumber } from "./logic";
+import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, lowNeeds, useItem, discardItem, textedToday, toggleFavorite, togglePhotoFavorite, deletePhoto, unreadCount, weekNumber } from "./logic";
 import { chatScript, hangoutScript } from "./data/calls";
 import { ITEM_USE, itemCategory, itemName } from "./data/items";
 import { locationById } from "./data/locations";
@@ -773,6 +773,8 @@ function PortraitViewer({ id, onClose }: { id: string; onClose: () => void }) {
 }
 
 function InventoryApp({ state, muted, onChange }: { state: StoryState; muted: string; onChange: (next: StoryState) => void }) {
+  const [confirm, setConfirm] = useState<string | null>(null);
+  const small: CSSProperties = { borderRadius: 12, border: "1px solid rgba(128,128,128,0.4)", background: "transparent", color: "inherit", font: "inherit", padding: "2px 12px", cursor: "pointer" };
   const groups: { id: "gift" | "consumable" | "other"; label: string }[] = [
     { id: "gift", label: "Gifts" },
     { id: "consumable", label: "Consumables" },
@@ -788,11 +790,48 @@ function InventoryApp({ state, muted, onChange }: { state: StoryState; muted: st
             {rows.length === 0 ? <p style={{ color: muted, margin: "4px 0 0" }}>Nothing here yet.</p> : rows.map((row) => (
               <div key={row.id} style={{ margin: "4px 0 0", display: "flex", alignItems: "center", justifyContent: "space-between", gap: 8 }}>
                 <span>{itemName(row.id)} × {row.qty}</span>
-                {group.id === "consumable" && ITEM_USE[row.id] ? (
-                  <button type="button" onClick={() => onChange(useItem(state, row.id))} style={{ borderRadius: 12, border: "1px solid rgba(128,128,128,0.4)", background: "transparent", color: "inherit", font: "inherit", padding: "2px 12px", cursor: "pointer" }}>
-                    Use
-                  </button>
-                ) : null}
+                <span style={{ display: "flex", gap: 6 }}>
+                  {confirm === row.id ? (
+                    <>
+                      <button
+                        type="button"
+                        onClick={() => {
+                          onChange(discardItem(state, row.id, false));
+                          setConfirm(null);
+                        }}
+                        style={{ ...small, color: "#E5484D" }}
+                      >
+                        {row.qty > 1 ? "Delete one" : "Delete"}
+                      </button>
+                      {row.qty > 1 ? (
+                        <button
+                          type="button"
+                          onClick={() => {
+                            onChange(discardItem(state, row.id, true));
+                            setConfirm(null);
+                          }}
+                          style={{ ...small, color: "#E5484D" }}
+                        >
+                          Delete all
+                        </button>
+                      ) : null}
+                      <button type="button" onClick={() => setConfirm(null)} style={small}>
+                        Keep
+                      </button>
+                    </>
+                  ) : (
+                    <>
+                      {group.id === "consumable" && ITEM_USE[row.id] ? (
+                        <button type="button" onClick={() => onChange(useItem(state, row.id))} style={small}>
+                          Use
+                        </button>
+                      ) : null}
+                      <button type="button" aria-label={`Delete ${itemName(row.id)}`} onClick={() => setConfirm(row.id)} style={small}>
+                        Delete
+                      </button>
+                    </>
+                  )}
+                </span>
               </div>
             ))}
           </div>
