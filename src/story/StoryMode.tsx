@@ -749,7 +749,8 @@ function CityMap({
                     background: known ? "#FFF9F0" : "#E4D8C8",
                     color: known ? "#3A2A22" : "#8A7768",
                     font: "inherit",
-                    fontSize: 12,
+                    fontSize: known ? 22 : 14,
+                    lineHeight: 1.1,
                     fontWeight: 700,
                     cursor: "pointer",
                   }}

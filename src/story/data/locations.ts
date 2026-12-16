@@ -13,7 +13,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "home",
     name: "Your apartment",
-    pin: "Home",
+    pin: "🏠",
     blurb: "One room, a bed by the window, and the door to the street. The schedule on the fridge has your name on the bar and Marlowe's on the bake.",
     hoursNote: "Always open. Coming back does not spend the day.",
     hours: { slots: ["earlyMorning", "morning", "noon", "afternoon", "evening", "night"] },
@@ -32,7 +32,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "cafe",
     name: "Cozy Cup Café",
-    pin: "Café",
+    pin: "☕️",
     blurb: "You work the bar. Marlowe works the ovens. On most shifts you are both here.",
     hoursNote: "Open from early morning through evening.",
     hours: { slots: ["earlyMorning", "morning", "noon", "afternoon", "evening"] },
@@ -47,7 +47,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "park",
     name: "Riverside Park",
-    pin: "Park",
+    pin: "🏞️",
     blurb: "A path, a few benches, and the river moving slower than the street. People walk dogs and don't ask you for anything.",
     hoursNote: "Open morning through evening. Closed early morning and at night.",
     hours: { slots: ["morning", "noon", "afternoon", "evening"] },
@@ -66,7 +66,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "library",
     name: "City Library",
-    pin: "Library",
+    pin: "📚",
     blurb: "Quiet rooms, tall windows, and tables nobody rushes you out of. The atlas shelves are in the back.",
     hoursNote: "Open noon through evening. Closed Sundays.",
     hours: {
@@ -88,7 +88,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "lantern",
     name: "The Lantern Room",
-    pin: "Lantern",
+    pin: "🎸",
     blurb: "A small stage, low lights, and a door that sticks. Sets run in the evening, then everyone goes home.",
     hoursNote: "Open Thursday and Saturday evenings.",
     hours: { slots: ["evening"], weekdays: ["thu", "sat"] },
@@ -107,7 +107,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "orchard",
     name: "North Orchard",
-    pin: "Orchard",
+    pin: "🍎",
     blurb: "Apple trees off the north road, past the last regular bus stop. Ladders, crates, and cold air. Nobody from the café works the rows.",
     hoursNote: "Weekend mornings through afternoons, September through November.",
     hours: {
@@ -124,7 +124,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "shore",
     name: "South Shore",
-    pin: "Shore",
+    pin: "🌊",
     blurb: "Wind, a long flat of wet sand, and the city behind you looking smaller than it did on the bus.",
     hoursNote: "Noon through evening in September and October.",
     hours: { slots: ["noon", "afternoon", "evening"], months: [9, 10] },
@@ -137,7 +137,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "gym",
     name: "Harbor Gym",
-    pin: "Gym",
+    pin: "💪",
     blurb: "A bright room of weights, bikes, and people who nod and leave you alone. The radio is always a little too loud.",
     hoursNote: "Early morning, morning, and evening. Closed Sunday.",
     hours: {
@@ -159,7 +159,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "mall",
     name: "The Midtown Mall",
-    pin: "Mall",
+    pin: "🛍️",
     blurb: "Two floors, a food court that smells like pretzels, and a fountain nobody sits in. Easy to lose an hour.",
     hoursNote: "Noon through evening, Monday through Saturday.",
     hours: { slots: ["noon", "afternoon", "evening"], weekdays: ["mon", "tue", "wed", "thu", "fri", "sat"] },
@@ -178,7 +178,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "theater",
     name: "The Rialto",
-    pin: "Theater",
+    pin: "🎥",
     blurb: "One screen, sticky floors, and a marquee that still uses plastic letters. The back row is the good one.",
     hoursNote: "Open every night.",
     hours: { slots: ["evening", "night"] },
@@ -197,7 +197,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "laundromat",
     name: "The Spin Room",
-    pin: "Laundry",
+    pin: "🧺",
     blurb: "A row of washers, a TV with the sound off, and the smell of warm cotton. People come in with baskets and leave lighter.",
     hoursNote: "Morning through afternoon, every day.",
     hours: { slots: ["morning", "noon", "afternoon"] },
@@ -216,7 +216,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "italian",
     name: "Casa Viola",
-    pin: "Italian",
+    pin: "🇮🇹",
     blurb: "A narrow dining room, red sauce on the specials board, and tables close enough to hear the kitchen.",
     hoursNote: "Evenings, for dinner.",
     hours: { slots: ["evening"] },
@@ -235,7 +235,7 @@ export const LOCATIONS: LocationDef[] = [
   {
     id: "observatory",
     name: "Hill Observatory",
-    pin: "Observatory",
+    pin: "🔭",
     blurb: "A dome on the hill above town. The show starts when the streetlights do.",
     hoursNote: "Open in the evening and at night.",
     hours: { slots: ["evening", "night"] },
