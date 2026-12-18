@@ -261,7 +261,7 @@ const HANGOUT_RULES: Record<HangoutAction, { base: number; per: number; win: num
   move: { base: 0.1, per: 0.04, win: 3, lose: -2, bond: 2 },
 };
 
-const HANGOUT_SKILL: Record<string, SkillId> = { marlowe: "cooking", wren: "reading", saoirse: "music", vera: "fitness", lucia: "cooking" };
+const HANGOUT_SKILL: Record<string, SkillId> = { marlowe: "cooking", wren: "intelligence", saoirse: "music", vera: "fitness", lucia: "cooking" };
 const HANGOUT_SKILL_STEP = 0.02;
 const HANGOUT_LOW_NEED = 0.06;
 

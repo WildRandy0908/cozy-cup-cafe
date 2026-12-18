@@ -1,7 +1,7 @@
 import type { NeedId, SkillId } from "../types";
 
 export const NEED_IDS: NeedId[] = ["energy", "hunger", "hygiene", "fun"];
-export const SKILL_IDS: SkillId[] = ["fitness", "reading", "music", "cooking", "charm"];
+export const SKILL_IDS: SkillId[] = ["fitness", "intelligence", "music", "cooking", "charm"];
 
 export const NEED_LABEL: Record<NeedId, string> = {
   energy: "Energy",
@@ -20,7 +20,7 @@ export const NEED_LOW_WORD: Record<NeedId, string> = {
 
 export const SKILL_LABEL: Record<SkillId, string> = {
   fitness: "Fitness",
-  reading: "Reading",
+  intelligence: "Intelligence",
   music: "Music",
   cooking: "Cooking",
   charm: "Charm",
@@ -28,14 +28,14 @@ export const SKILL_LABEL: Record<SkillId, string> = {
 
 export const SKILL_BLURB: Record<SkillId, string> = {
   fitness: "Gym, jogging, long walks. Helps with Vera.",
-  reading: "Library and quiet time. Helps with Wren.",
+  intelligence: "Library, telescope, study. Helps with Wren.",
   music: "The Lantern Room. Helps with Saoirse.",
   cooking: "The kitchen and the café. Helps with Marlowe and Lucia.",
   charm: "Time around people. Helps with chat, flirting, and making a move.",
 };
 
 export const START_NEEDS: Record<NeedId, number> = { energy: 85, hunger: 80, hygiene: 90, fun: 70 };
-export const START_SKILLS: Record<SkillId, number> = { fitness: 0, reading: 0, music: 0, cooking: 0, charm: 0 };
+export const START_SKILLS: Record<SkillId, number> = { fitness: 0, intelligence: 0, music: 0, cooking: 0, charm: 0 };
 
 /** Lost every time the clock moves one slot. A day is six slots. Sleeping from night refills energy. */
 export const DECAY: Record<NeedId, number> = { energy: 10, hunger: 10, hygiene: 4, fun: 6 };
