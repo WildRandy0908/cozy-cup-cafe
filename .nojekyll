@@ -1,0 +1,5 @@
+cd cozy-cup-cafe
+echo "" > .nojekyll
+git add .nojekyll
+git commit -m "trigger rebuild"
+git push origin main
