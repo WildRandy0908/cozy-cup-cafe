@@ -723,9 +723,34 @@ function CityMap({
             }}
           >
             <svg viewBox="0 0 100 100" width="100%" height="100%" aria-hidden="true" style={{ position: "absolute", inset: 0 }}>
-              <path d="M8 78 H92 M18 18 V82 M50 12 V88 M78 22 V80 M12 48 H90 M22 28 H70" fill="none" stroke="#C4A574" strokeWidth="3" strokeLinecap="round" />
-              <circle cx="22" cy="70" r="6" fill="#9BB8C9" opacity="0.7" />
-            </svg>
+  {/* Background terrain / landmass */}
+  <rect width="100" height="100" fill="#F4E8D2" rx="4" />
+
+  {/* Water bodies (Blue) */}
+  <path d="M 0 65 Q 15 55 30 68 T 60 62 T 100 70 L 100 100 L 0 100 Z" fill="#9BB8C9" opacity="0.85" />
+  <path d="M 75 0 Q 82 25 88 45 T 95 100 L 100 100 L 100 0 Z" fill="#9BB8C9" opacity="0.7" />
+
+  {/* Parks & Nature (Green) */}
+  <path d="M 10 25 Q 25 15 35 32 T 22 52 T 8 45 Z" fill="#A4C3A2" opacity="0.8" />
+  <path d="M 40 8 Q 55 2 62 18 T 48 24 Z" fill="#A4C3A2" opacity="0.75" />
+  <path d="M 62 42 Q 78 40 76 58 T 60 60 Z" fill="#A4C3A2" opacity="0.7" />
+
+  {/* Major Roads & Streets (Gray/Brown) */}
+  <path d="M 0 38 Q 30 35 50 38 T 100 35" fill="none" stroke="#D4C2A5" strokeWidth="2.5" strokeDasharray="3 1.5" />
+  <path d="M 0 60 Q 40 55 70 58 T 100 55" fill="none" stroke="#D4C2A5" strokeWidth="2.5" strokeDasharray="3 1.5" />
+  <path d="M 30 0 Q 32 40 30 70 T 28 100" fill="none" stroke="#D4C2A5" strokeWidth="2.5" strokeDasharray="3 1.5" />
+  <path d="M 72 0 Q 70 30 72 65 T 70 100" fill="none" stroke="#D4C2A5" strokeWidth="2.5" strokeDasharray="3 1.5" />
+  <path d="M 50 0 Q 48 50 52 100" fill="none" stroke="#C8B394" strokeWidth="3" />
+
+  {/* Dotted Future Expansion Slots */}
+  <g opacity="0.45" stroke="#6B4226" strokeWidth="0.5" strokeDasharray="1 1" fill="none">
+    <rect x="8" y="8" width="10" height="8" rx="1.5" />
+    <rect x="82" y="8" width="10" height="8" rx="1.5" />
+    <rect x="85" y="78" width="10" height="8" rx="1.5" />
+    <rect x="38" y="82" width="10" height="8" rx="1.5" />
+    <rect x="58" y="82" width="10" height="8" rx="1.5" />
+  </g>
+</svg>
             {LOCATIONS.map((place) => {
               const known = state.unlocked.includes(place.id);
               const on = selected === place.id;
