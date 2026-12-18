@@ -94,7 +94,7 @@ export type PhoneLook = {
 
 /** A saved picture. `src` and `sprite` are public asset paths, not image bytes. */
 export type NeedId = "energy" | "hunger" | "hygiene" | "fun";
-export type SkillId = "fitness" | "reading" | "music" | "cooking" | "charm";
+export type SkillId = "fitness" | "intelligence" | "music" | "cooking" | "charm";
 
 export type SavedPhoto = {
   id: string;
