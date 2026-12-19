@@ -1316,7 +1316,7 @@ function HeartGlyph({ filled }: { filled: boolean }) {
 function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { state: StoryState; muted: string; card: CSSProperties; profileId: string; onBack: () => void; onChange: (next: StoryState) => void }) {
   const person = PEOPLE[profileId as keyof typeof PEOPLE];
   const bond = state.bonds[profileId] ?? startBond();
-  const bondLabel = bondLabel(profileId, bond, state.flags);
+  const relationshipLabel = bondLabel(profileId, bond, state.flags);
   const posts = generateSocialPosts(state).filter((p) => p.who === profileId);
   const postCount = posts.length;
   const likesGiven = Object.keys(state.flags).filter((k) => k.startsWith(`social_liked:`) && k.includes(profileId)).length;
@@ -1371,7 +1371,7 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
           Back to Feed
         </button>
         <div style={{ flex: 1, textAlign: "center", color: muted, fontSize: 13 }}>
-          <div style={{ fontWeight: 600, color: "inherit" }}>{bondLabel}</div>
+          <div style={{ fontWeight: 600, color: "inherit" }}>{relationshipLabel}</div>
           <div>Relationship</div>
         </div>
         <div style={{ flex: 1, textAlign: "right", color: muted, fontSize: 13 }}>
