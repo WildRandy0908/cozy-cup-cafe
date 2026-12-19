@@ -1132,9 +1132,9 @@ function SocialFeed({ state, muted, card, onChange, onOpenProfile }: { state: St
                 <button
                   type="button"
                   onClick={() => onChange(likeSocialPost(state, post.id))}
-                  style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
+                  style={{ background: "none", border: "none", color: state.flags[`social_liked:${post.id}`] === true ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
-                  <HeartGlyph filled={post.liked} />
+                  <HeartGlyph filled={state.flags[`social_liked:${post.id}`] === true} />
                   <span>{getLikeCount(state, post.id)}</span>
                 </button>
                 <span style={{ color: muted, fontSize: 13 }}>{post.comments} comments</span>
@@ -1444,8 +1444,8 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
                   onClick={() => onChange(likeSocialPost(state, post.id))}
                   style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
-                  <HeartGlyph filled={post.liked} />
-                  <span>{post.likes}</span>
+                  <HeartGlyph filled={state.flags[`social_liked:${post.id}`] === true} />
+                  <span>{getLikeCount(state, post.id)}</span>
                 </button>
                 <span style={{ color: muted, fontSize: 12 }}>{post.comments} comments</span>
               </div>
