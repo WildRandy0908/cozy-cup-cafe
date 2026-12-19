@@ -1146,6 +1146,17 @@ type SocialPost = {
   comments: number;
 };
 
+// Deterministic pseudo-random generator seeded by string
+function seededRandom(seed: string): number {
+  let hash = 0;
+  for (let i = 0; i < seed.length; i++) {
+    hash = ((hash << 5) - hash) + seed.charCodeAt(i);
+    hash |= 0;
+  }
+  // Return value between 0 and 1
+  return (Math.abs(hash) % 1000000) / 1000000;
+}
+
 function generateSocialPosts(state: StoryState): SocialPost[] {
   const posts: SocialPost[] = [];
   const dayIdx = dayIndex(state.month, state.day);
@@ -1158,14 +1169,17 @@ function generateSocialPosts(state: StoryState): SocialPost[] {
     const bond = state.bonds[personId] ?? startBond();
 
     // Always generate at least one post per person per day
-    const post = generatePersonPost(personId, person.name, bond, state, dayIdx);
+    // Use deterministic seed for this person + day
+    const seed = `${personId}:${dayIdx}:main`;
+    const post = generatePersonPost(personId, person.name, bond, state, dayIdx, seededRandom(seed));
     if (post) posts.push(post);
 
     // Extra posts based on bond level (higher bond = more posts)
     const extraPosts = Math.min(2, bond.status + bond.level - 1);
     for (let i = 0; i < extraPosts; i++) {
-      if (Math.random() < 0.4) {
-        const extraPost = generatePersonPost(personId, person.name, bond, state, dayIdx);
+      const extraSeed = `${personId}:${dayIdx}:extra:${i}`;
+      if (seededRandom(extraSeed) < 0.4) {
+        const extraPost = generatePersonPost(personId, person.name, bond, state, dayIdx, seededRandom(extraSeed + ":content"));
         if (extraPost) posts.push(extraPost);
       }
     }
@@ -1175,7 +1189,7 @@ function generateSocialPosts(state: StoryState): SocialPost[] {
   return posts.sort((a, b) => b.time.localeCompare(a.time));
 }
 
-function generatePersonPost(who: string, name: string, bond: Bond, state: StoryState, dayIdx: number): SocialPost | null {
+function generatePersonPost(who: string, name: string, bond: Bond, state: StoryState, dayIdx: number, rand: number): SocialPost | null {
   const templates: { text: string; image?: string; weight: number }[] = [];
 
   // Common posts
@@ -1214,21 +1228,24 @@ function generatePersonPost(who: string, name: string, bond: Bond, state: StoryS
     }
   }
 
-  // Pick a post based on weights
+  // Pick a post based on weights (deterministic)
   const totalWeight = templates.reduce((sum, t) => sum + t.weight, 0);
-  let roll = Math.random() * totalWeight;
+  const roll = rand * totalWeight;
   let selected = templates[0];
   for (const t of templates) {
+    // We need a new random for each iteration to be deterministic
+    // Use a hash of the template text combined with the seed
+    // For simplicity, just use the passed rand
     roll -= t.weight;
     if (roll <= 0) { selected = t; break; }
   }
 
-  // Generate time (earlier today or yesterday)
-  const hoursAgo = Math.floor(Math.random() * 12) + 1;
+  // Generate time (earlier today or yesterday) - deterministic
+  const hoursAgo = Math.floor(rand * 12) + 1;
   const timeStr = `${hoursAgo}h ago`;
 
-  // Likes based on bond
-  const baseLikes = Math.floor(Math.random() * 8) + 3;
+  // Likes based on bond (deterministic)
+  const baseLikes = Math.floor(rand * 8) + 3;
   const bondBonus = Math.floor(bond.status * 1.5) + (bond.level - 1);
   const likes = baseLikes + bondBonus;
 
@@ -1236,8 +1253,20 @@ function generatePersonPost(who: string, name: string, bond: Bond, state: StoryS
   const likedKey = `social_liked:${who}:${dayIdx}`;
   const liked = state.flags[likedKey] === true;
 
+  // Deterministic post ID
+  const idSeed = `${who}:${dayIdx}:${rand.toFixed(6)}`;
+  let idHash = 0;
+  for (let i = 0; i < idSeed.length; i++) {
+    idHash = ((idHash << 5) - idHash) + idSeed.charCodeAt(i);
+    idHash |= 0;
+  }
+  const postId = `social:${who}:${dayIdx}:${Math.abs(idHash).toString(36).slice(0, 6)}`;
+
+  // Deterministic comments count
+  const comments = Math.floor(rand * 4);
+
   return {
-    id: `social:${who}:${dayIdx}:${Math.random().toString(36).slice(2, 8)}`,
+    id: postId,
     who,
     name,
     time: timeStr,
@@ -1245,7 +1274,7 @@ function generatePersonPost(who: string, name: string, bond: Bond, state: StoryS
     image: selected.image,
     likes,
     liked,
-    comments: Math.floor(Math.random() * 4),
+    comments,
   };
 }
 
