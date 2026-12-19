@@ -115,10 +115,10 @@ export const LOCATIONS: LocationDef[] = [
     name: "Orchard",
     pin: "🍎",
     blurb: "Apple trees off the north road, past the last regular bus stop. Ladders, crates, and cold air. Apple picking, cider donuts, corn mazes, and hayrides.",
-    hoursNote: "Open 9am–4pm, weekends September through November.",
+    hoursNote: "Open 9am–4pm, daily September through November.",
     hours: {
       slots: ["morning", "noon", "afternoon"],
-      weekdays: ["sat", "sun"],
+      weekdays: ["mon", "tue", "wed", "thu", "fri", "sat", "sun"],
       months: [9, 10, 11],
     },
     costsTime: true,
