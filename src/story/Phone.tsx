@@ -16,7 +16,7 @@ import { SMALL_TALK, topicsFor } from "./data/topics";
 import { withTone } from "./marks";
 import { fill } from "./pronouns";
 import { MONTH_DAYS, MONTH_LABEL, SLOTS, SLOT_LABEL, WEEKDAYS, addDay, dayIndex, formatWhen, weekdayOf } from "./time";
-import type { ChatLine, PhoneLook, TimeSlot } from "./types";
+import type { Bond, ChatLine, PhoneLook, TimeSlot } from "./types";
 
 const CLOCK: Record<string, string> = {
   earlyMorning: "6:40",
