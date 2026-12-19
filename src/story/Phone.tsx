@@ -1260,10 +1260,6 @@ function generatePersonPost(who: string, name: string, bond: Bond, state: StoryS
   const bondBonus = Math.floor(bond.status * 1.5) + (bond.level - 1);
   const likes = baseLikes + bondBonus;
 
-  // Check if already liked
-  const likedKey = `social_liked:${who}:${dayIdx}`;
-  const liked = state.flags[likedKey] === true;
-
   // Deterministic post ID
   const idSeed = `${who}:${dayIdx}:${rand.toFixed(6)}`;
   let idHash = 0;
@@ -1272,6 +1268,10 @@ function generatePersonPost(who: string, name: string, bond: Bond, state: StoryS
     idHash |= 0;
   }
   const postId = `social:${who}:${dayIdx}:${Math.abs(idHash).toString(36).slice(0, 6)}`;
+
+  // Check if already liked (using same key format as likeSocialPost)
+  const likedKey = `social_liked:${postId}`;
+  const liked = state.flags[likedKey] === true;
 
   // Deterministic comments count
   const comments = Math.floor(rand * 4);
