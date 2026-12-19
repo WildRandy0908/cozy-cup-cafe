@@ -1293,14 +1293,19 @@ function likeSocialPost(state: StoryState, postId: string): StoryState {
   // Use full postId for like tracking (per-post, not per-person-per-day)
   const likedKey = `social_liked:${postId}`;
 
-  if (state.flags[likedKey] === true) return state;
-
   // Extract who from postId for bond grant
   const parts = postId.split(":");
   if (parts.length < 2) return state;
   const who = parts[1];
 
-  // Grant small bond boost for liking
+  if (state.flags[likedKey] === true) {
+    // Unlike - remove like, reduce bond
+    const granted = grant(state, who, -1);
+    const { [likedKey]: _, ...remainingFlags } = granted.flags;
+    return { ...granted, flags: remainingFlags };
+  }
+
+  // Like - add like, grant bond
   const granted = grant(state, who, 1);
   return { ...granted, flags: { ...granted.flags, [likedKey]: true } };
 }
@@ -1334,12 +1339,21 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
 
   const info = bios[profileId] ?? { bio: "New in town.", location: "Unknown", joined: "Dec 2023" };
 
+  // Character-specific cover photos based on their usual location
+  const coverPhotos: Record<string, string> = {
+    marlowe: asset("art/backgrounds/bg_interior.webp"),
+    wren: asset("art/backgrounds/bg_library.webp"),
+    saoirse: asset("art/backgrounds/bg_lantern.webp"),
+    vera: asset("art/backgrounds/bg_gym.webp"),
+    lucia: asset("art/backgrounds/bg_italian.webp"),
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 0 }}>
       {/* Header with cover photo */}
       <div style={{ position: "relative", height: 160 }}>
         <img
-          src={asset("art/backgrounds/bg_lantern.webp")}
+          src={coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp")}
           alt=""
           style={{ width: "100%", height: "100%", objectFit: "cover" }}
         />
@@ -1402,9 +1416,8 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
               <div style={{ display: "flex", gap: 16, marginTop: 8, paddingTop: 8, borderTop: "1px solid rgba(128,128,128,0.15)" }}>
                 <button
                   type="button"
-                  disabled={post.liked}
                   onClick={() => onChange(likeSocialPost(state, post.id))}
-                  style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 13, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
+                  style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 13, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
                   <HeartGlyph filled={post.liked} />
                   <span>{post.likes}</span>
