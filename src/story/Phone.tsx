@@ -1373,18 +1373,45 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
     lucia: asset("art/backgrounds/bg_italian.webp"),
   };
 
+  // Image zoom state
+  const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string; type: "cover" | "profile" } | null>(null);
+  const [showSaveMenu, setShowSaveMenu] = useState(false);
+
+  const coverSrc = coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp");
+  const profileArt = profileId === "marlowe" || profileId === "wren" || profileId === "saoirse" || profileId === "vera" || profileId === "lucia" ? closeArt(profileId, "neutral") : null;
+  const profileSrc = profileArt ?? coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp");
+
+  const handleSavePhoto = (src: string, alt: string) => {
+    const id = `saved:${profileId}:${Date.now()}`;
+    const newPhoto = { id, src, alt, favorite: false, month: state.month, day: state.day, slot: state.slot as "morning" };
+    onChange({ ...state, photos: [...state.photos, newPhoto] });
+    setShowSaveMenu(false);
+  };
+
   return (
     <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 0 }}>
       {/* Header with cover photo */}
       <div style={{ position: "relative", height: 160 }}>
-        <img
-          src={coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp")}
-          alt=""
-          style={{ width: "100%", height: "100%", objectFit: "cover" }}
-        />
+        <button
+          type="button"
+          onClick={() => setZoomedImage({ src: coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp"), alt: `${person.name}'s cover photo`, type: "cover" })}
+          style={{ width: "100%", height: "100%", background: "none", border: "none", padding: 0, cursor: "pointer" }}
+        >
+          <img
+            src={coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp")}
+            alt=""
+            style={{ width: "100%", height: "100%", objectFit: "cover" }}
+          />
+        </button>
         <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, background: "linear-gradient(180deg, transparent, rgba(0,0,0,0.7))", padding: "120px 16px 16px" }}>
           <div style={{ display: "flex", alignItems: "flex-end", gap: 16 }}>
-            <Face id={profileId} size={88} initial={person.name[0]} />
+            <button
+              type="button"
+              onClick={() => setZoomedImage({ src: profileSrc, alt: `${person.name}'s profile photo`, type: "profile" })}
+              style={{ padding: 0, border: "none", background: "none", cursor: "pointer" }}
+            >
+              <Face id={profileId} size={88} initial={person.name[0]} />
+            </button>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "flex-end", gap: 12 }}>
                 <strong style={{ fontSize: 28, color: "#fff" }}>{person.name}</strong>
