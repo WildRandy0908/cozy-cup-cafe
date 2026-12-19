@@ -430,7 +430,7 @@ function PlayScreen({
 }) {
   const [menu, setMenu] = useState(false);
   const [phone, setPhone] = useState(false);
-  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings">("home");
+  const [phoneApp, setPhoneApp] = useState<"home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings" | "social">("home");
   const [threadId, setThreadId] = useState<string | null>(null);
   const [contactId, setContactId] = useState<string | null>(null);
   const [note, setNote] = useState<string | null>(null);
