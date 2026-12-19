@@ -1148,23 +1148,27 @@ type SocialPost = {
 
 function generateSocialPosts(state: StoryState): SocialPost[] {
   const posts: SocialPost[] = [];
-  const now = { month: state.month, day: state.day, slot: state.slot };
   const dayIdx = dayIndex(state.month, state.day);
 
-  // Generate posts from met people based on recent events
+  // Guaranteed posts from met people (excluding system contacts)
   for (const personId of state.met) {
     if (personId === "mom" || personId === "ellis" || personId === "dana") continue;
     const person = PEOPLE[personId as keyof typeof PEOPLE];
     if (!person) continue;
     const bond = state.bonds[personId] ?? startBond();
 
-    // Chance to post based on bond level
-    const postChance = 0.15 + (bond.status * 0.05) + (bond.level * 0.03);
-    if (Math.random() > postChance) continue;
-
-    // Generate post content based on recent activities
+    // Always generate at least one post per person per day
     const post = generatePersonPost(personId, person.name, bond, state, dayIdx);
     if (post) posts.push(post);
+
+    // Extra posts based on bond level (higher bond = more posts)
+    const extraPosts = Math.min(2, bond.status + bond.level - 1);
+    for (let i = 0; i < extraPosts; i++) {
+      if (Math.random() < 0.4) {
+        const extraPost = generatePersonPost(personId, person.name, bond, state, dayIdx);
+        if (extraPost) posts.push(extraPost);
+      }
+    }
   }
 
   // Sort by time (newest first)
