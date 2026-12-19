@@ -1230,12 +1230,9 @@ function generatePersonPost(who: string, name: string, bond: Bond, state: StoryS
 
   // Pick a post based on weights (deterministic)
   const totalWeight = templates.reduce((sum, t) => sum + t.weight, 0);
-  const roll = rand * totalWeight;
+  let roll = rand * totalWeight;
   let selected = templates[0];
   for (const t of templates) {
-    // We need a new random for each iteration to be deterministic
-    // Use a hash of the template text combined with the seed
-    // For simplicity, just use the passed rand
     roll -= t.weight;
     if (roll <= 0) { selected = t; break; }
   }
