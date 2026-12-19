@@ -1131,12 +1131,11 @@ function SocialFeed({ state, muted, card, onChange, onOpenProfile }: { state: St
               <div style={{ display: "flex", gap: 16, marginTop: 8, paddingTop: 8, borderTop: "1px solid rgba(128,128,128,0.2)" }}>
                 <button
                   type="button"
-                  disabled={post.liked}
                   onClick={() => onChange(likeSocialPost(state, post.id))}
-                  style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
+                  style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
                   <HeartGlyph filled={post.liked} />
-                  <span>{post.likes}</span>
+                  <span>{getLikeCount(state, post.id)}</span>
                 </button>
                 <span style={{ color: muted, fontSize: 13 }}>{post.comments} comments</span>
               </div>
@@ -1308,6 +1307,32 @@ function likeSocialPost(state: StoryState, postId: string): StoryState {
   // Like - add like, grant bond
   const granted = grant(state, who, 1);
   return { ...granted, flags: { ...granted.flags, [likedKey]: true } };
+}
+
+// Get current like count for a post (base likes + 1 if liked by player)
+function getLikeCount(state: StoryState, postId: string): number {
+  const likedKey = `social_liked:${postId}`;
+  const baseLikes = getBaseLikeCount(postId);
+  return baseLikes + (state.flags[likedKey] === true ? 1 : 0);
+}
+
+// Compute base like count deterministically from postId
+function getBaseLikeCount(postId: string): number {
+  // Same deterministic calculation as in generatePersonPost
+  const parts = postId.split(":");
+  if (parts.length < 4) return 0;
+  const who = parts[1];
+  const dayIdx = parseInt(parts[2], 10);
+  // Recreate the same seed to get the same rand value
+  const idSeed = `${who}:${dayIdx}:main`;
+  let hash = 0;
+  for (let i = 0; i < idSeed.length; i++) {
+    hash = ((hash << 5) - hash) + idSeed.charCodeAt(i);
+    hash |= 0;
+  }
+  const rand = (Math.abs(hash) % 1000000) / 1000000;
+  // This matches the baseLikes calculation in generatePersonPost
+  return Math.floor(rand * 8) + 3;
 }
 
 function HeartGlyph({ filled }: { filled: boolean }) {
