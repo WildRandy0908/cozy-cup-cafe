@@ -1132,7 +1132,7 @@ function SocialFeed({ state, muted, card, onChange, onOpenProfile }: { state: St
                 <button
                   type="button"
                   disabled={post.liked}
-                  onClick={() => onChange((currentState) => likeSocialPost(currentState, post.id))}
+                  onClick={() => onChange(likeSocialPost(state, post.id))}
                   style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
                   <HeartGlyph filled={post.liked} />
@@ -1403,7 +1403,7 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
                 <button
                   type="button"
                   disabled={post.liked}
-                  onClick={() => onChange((currentState) => likeSocialPost(currentState, post.id))}
+                  onClick={() => onChange(likeSocialPost(state, post.id))}
                   style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 13, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
                   <HeartGlyph filled={post.liked} />
