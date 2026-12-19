@@ -242,7 +242,7 @@ export function PhoneShell({
       {app === "inventory" ? <InventoryApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "status" ? <StatusApp state={state} muted={muted} card={card} /> : null}
       {app === "news" ? <NewsApp state={state} muted={muted} card={card} /> : null}
-          {app === "social" ? <SocialFeed state={state} muted={muted} card={card} onChange={onChange} /> : null}
+          {app === "social" ? <SocialFeed state={state} muted={muted} card={card} onChange={onChange} onContact={onContact} /> : null}
       {app === "calendar" ? <CalendarApp dark={dark} state={state} muted={muted} card={card} /> : null}
       {app === "photos" ? <PhotosApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "settings" ? <SettingsApp state={state} look={look} muted={muted} onChange={onChange} /> : null}
@@ -1096,7 +1096,7 @@ function NewsApp({ state, muted, card }: { state: StoryState; muted: string; car
   );
 }
 
-function SocialFeed({ state, muted, card, onChange }: { state: StoryState; muted: string; card: CSSProperties; onChange: (next: StoryState) => void }) {
+function SocialFeed({ state, muted, card, onChange, onContact }: { state: StoryState; muted: string; card: CSSProperties; onChange: (next: StoryState) => void; onContact: (id: string) => void }) {
   const posts = generateSocialPosts(state);
   if (posts.length === 0) return <p style={{ color: muted }}>No posts yet. Meet more people to see their updates.</p>;
   return (
@@ -1104,10 +1104,22 @@ function SocialFeed({ state, muted, card, onChange }: { state: StoryState; muted
       {posts.map((post) => (
         <div key={post.id} style={{ ...card, cursor: "default" }}>
           <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-            <Face id={post.who} size={44} initial={post.name[0]} />
+            <button
+              type="button"
+              onClick={() => onContact(post.who)}
+              style={{ padding: 0, border: "none", background: "none", cursor: "pointer" }}
+            >
+              <Face id={post.who} size={44} initial={post.name[0]} />
+            </button>
             <div style={{ flex: 1, minWidth: 0 }}>
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                <strong>{post.name}</strong>
+                <button
+                  type="button"
+                  onClick={() => onContact(post.who)}
+                  style={{ background: "none", border: "none", color: "inherit", font: "inherit", fontWeight: 600, cursor: "pointer", padding: 0 }}
+                >
+                  {post.name}
+                </button>
                 <span style={{ color: muted, fontSize: 12 }}>{post.time}</span>
               </div>
               <p style={{ margin: "4px 0 8px" }}>{post.text}</p>
@@ -1276,14 +1288,15 @@ function generatePersonPost(who: string, name: string, bond: Bond, state: StoryS
 }
 
 function likeSocialPost(state: StoryState, postId: string): StoryState {
-  // Extract who and day from postId
-  const parts = postId.split(":");
-  if (parts.length < 4) return state;
-  const who = parts[1];
-  const dayIdx = parseInt(parts[2], 10);
-  const likedKey = `social_liked:${who}:${dayIdx}`;
+  // Use full postId for like tracking (per-post, not per-person-per-day)
+  const likedKey = `social_liked:${postId}`;
 
   if (state.flags[likedKey] === true) return state;
+
+  // Extract who from postId for bond grant
+  const parts = postId.split(":");
+  if (parts.length < 2) return state;
+  const who = parts[1];
 
   // Grant small bond boost for liking
   const granted = grant(state, who, 1);
