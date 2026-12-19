@@ -1135,6 +1135,9 @@ function SocialFeed({ state, muted, card, onChange, onOpenProfile }: { state: St
                   onClick={() => onChange((currentState) => likeSocialPost(currentState, post.id))}
                   style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
+                  <HeartGlyph filled={post.liked} />
+                  <span>{post.likes}</span>
+                </button>
                 <span style={{ color: muted, fontSize: 13 }}>{post.comments} comments</span>
               </div>
             </div>
