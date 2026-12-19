@@ -6,7 +6,7 @@ import { POINTS_PER_LEVEL, bondLabel, startBond } from "./data/bonds";
 import { PEOPLE } from "./data/people";
 import { RENT } from "./data/rent";
 import { LOW_NEED, MAX_SKILL_LEVEL, NEED_IDS, NEED_LABEL, NEED_LOW_WORD, SKILL_BLURB, SKILL_IDS, SKILL_LABEL, XP_PER_LEVEL, skillLevelOf } from "./data/needs";
-import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, lowNeeds, useItem, discardItem, textedToday, toggleFavorite, togglePhotoFavorite, deletePhoto, unreadCount, weekNumber } from "./logic";
+import { DEFAULT_PHONE, bondReady, bookPlan, calledToday, deliverOutbox, giveGiftDaily, grant, listMail, payRent, pendingPhotoReplies, readPerson, rentStatus, replyPhotoText, replyToThread, saveMessagePhoto, setPhoneLook, shiftNow, startText, takePhoto, lowNeeds, useItem, discardItem, textedToday, toggleFavorite, togglePhotoFavorite, deletePhoto, unreadCount, weekNumber } from "./logic";
 import { chatScript, hangoutScript } from "./data/calls";
 import { ITEM_USE, itemCategory, itemName } from "./data/items";
 import { locationById } from "./data/locations";
@@ -28,7 +28,7 @@ const CLOCK: Record<string, string> = {
 };
 import type { StoryState } from "./types";
 
-type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings";
+type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings" | "social";
 
 const BUBBLE: Record<PhoneLook["bubble"], string> = {
   blue: "#0A84FF",
@@ -123,6 +123,7 @@ export function PhoneShell({
     { id: "photos", label: "Photos", glyph: "photos", badge: 0, color: "#FF9F0A" },
     { id: "status", label: "Skills", glyph: "heart", badge: 0, color: "#FF2D55" },
     { id: "settings", label: "Settings", glyph: "settings", badge: 0, color: "#8E8E93" },
+    { id: "social", label: "Social", glyph: "person", badge: 0, color: "#E85D8C" },
   ];
   const dock = apps.slice(0, 4);
   return (
@@ -241,6 +242,7 @@ export function PhoneShell({
       {app === "inventory" ? <InventoryApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "status" ? <StatusApp state={state} muted={muted} card={card} /> : null}
       {app === "news" ? <NewsApp state={state} muted={muted} card={card} /> : null}
+          {app === "social" ? <SocialFeed state={state} muted={muted} card={card} onChange={onChange} /> : null}
       {app === "calendar" ? <CalendarApp dark={dark} state={state} muted={muted} card={card} /> : null}
       {app === "photos" ? <PhotosApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "settings" ? <SettingsApp state={state} look={look} muted={muted} onChange={onChange} /> : null}
@@ -1091,6 +1093,178 @@ function NewsApp({ state, muted, card }: { state: StoryState; muted: string; car
         </div>
       ))}
     </div>
+  );
+}
+
+function SocialFeed({ state, muted, card, onChange }: { state: StoryState; muted: string; card: CSSProperties; onChange: (next: StoryState) => void }) {
+  const posts = generateSocialPosts(state);
+  if (posts.length === 0) return <p style={{ color: muted }}>No posts yet. Meet more people to see their updates.</p>;
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 12, marginTop: 12 }}>
+      {posts.map((post) => (
+        <div key={post.id} style={{ ...card, cursor: "default" }}>
+          <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
+            <Face id={post.who} size={44} initial={post.name[0]} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
+                <strong>{post.name}</strong>
+                <span style={{ color: muted, fontSize: 12 }}>{post.time}</span>
+              </div>
+              <p style={{ margin: "4px 0 8px" }}>{post.text}</p>
+              {post.image ? (
+                <img src={post.image} alt={post.name} style={{ width: "100%", maxHeight: 280, borderRadius: 12, objectFit: "cover" }} />
+              ) : null}
+              <div style={{ display: "flex", gap: 16, marginTop: 8, paddingTop: 8, borderTop: "1px solid rgba(128,128,128,0.2)" }}>
+                <button
+                  type="button"
+                  disabled={post.liked}
+                  onClick={() => onChange(likeSocialPost(state, post.id))}
+                  style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
+                >
+                  <HeartGlyph filled={post.liked} />
+                  <span>{post.likes}</span>
+                </button>
+                <span style={{ color: muted, fontSize: 13 }}>{post.comments} comments</span>
+              </div>
+            </div>
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+type SocialPost = {
+  id: string;
+  who: string;
+  name: string;
+  time: string;
+  text: string;
+  image?: string;
+  likes: number;
+  liked: boolean;
+  comments: number;
+};
+
+function generateSocialPosts(state: StoryState): SocialPost[] {
+  const posts: SocialPost[] = [];
+  const now = { month: state.month, day: state.day, slot: state.slot };
+  const dayIdx = dayIndex(state.month, state.day);
+
+  // Generate posts from met people based on recent events
+  for (const personId of state.met) {
+    if (personId === "mom" || personId === "ellis" || personId === "dana") continue;
+    const person = PEOPLE[personId as keyof typeof PEOPLE];
+    if (!person) continue;
+    const bond = state.bonds[personId] ?? startBond();
+
+    // Chance to post based on bond level
+    const postChance = 0.15 + (bond.status * 0.05) + (bond.level * 0.03);
+    if (Math.random() > postChance) continue;
+
+    // Generate post content based on recent activities
+    const post = generatePersonPost(personId, person.name, bond, state, dayIdx);
+    if (post) posts.push(post);
+  }
+
+  // Sort by time (newest first)
+  return posts.sort((a, b) => b.time.localeCompare(a.time));
+}
+
+function generatePersonPost(who: string, name: string, bond: Bond, state: StoryState, dayIdx: number): SocialPost | null {
+  const templates: { text: string; image?: string; weight: number }[] = [];
+
+  // Common posts
+  templates.push({ text: "Just taking it one day at a time ☕", weight: 2 });
+  templates.push({ text: "The city looks different this time of year...", weight: 2 });
+
+  // Character-specific posts
+  if (who === "marlowe") {
+    templates.push({ text: "Tested a new cinnamon swirl recipe today. The kitchen smells incredible 🍞", weight: 3 });
+    templates.push({ text: "Early morning bake shift. There's something peaceful about the cafe at 5am.", weight: 2 });
+    templates.push({ text: "Coffee and a good book. Perfect morning.", image: asset("art/backgrounds/bg_interior.webp"), weight: 2 });
+  } else if (who === "wren") {
+    templates.push({ text: "Found the most fascinating letter from 1911 in the atlas section today 📚", weight: 3 });
+    templates.push({ text: "Rainy days are for reading. Currently three books deep.", weight: 2 });
+    templates.push({ text: "The library's quiet room has the best light in the afternoon.", image: asset("art/backgrounds/bg_library.webp"), weight: 2 });
+  } else if (who === "saoirse") {
+    templates.push({ text: "Wrote a new song last night. Might play it at the Lantern this Thursday 🎸", weight: 3 });
+    templates.push({ text: "Practice makes... progress. Slowly getting there.", weight: 2 });
+    templates.push({ text: "The shore at night hits different. Just waves and stars.", image: asset("art/backgrounds/bg_lantern.webp"), weight: 2 });
+  } else if (who === "vera") {
+    templates.push({ text: "Hit a new PR on deadlifts today. The grind is worth it 💪", weight: 3 });
+    templates.push({ text: "Monday gym crew showing up strong. Consistency > intensity.", weight: 2 });
+    templates.push({ text: "Form check: if it doesn't challenge you, it doesn't change you.", image: asset("art/backgrounds/bg_gym.webp"), weight: 2 });
+  } else if (who === "lucia") {
+    templates.push({ text: "Made too much arrabbiata again. Who wants a bowl? 🍝", weight: 3 });
+    templates.push({ text: "The kiddo fell asleep in the sauce pan. Parenting is wild.", weight: 2 });
+    templates.push({ text: "Sauce simmering since noon. The apartment smells like home.", image: asset("art/backgrounds/bg_park.webp"), weight: 2 });
+  }
+
+  // Location-based posts
+  const recentVisit = state.flags[`visited:${who}:${state.month}-${state.day}`];
+  if (recentVisit) {
+    const loc = locationById(recentVisit as string);
+    if (loc) {
+      templates.push({ text: `Great time at ${loc.name} today!`, image: loc.scene && "src" in loc.scene ? loc.scene.src : undefined, weight: 3 });
+    }
+  }
+
+  // Pick a post based on weights
+  const totalWeight = templates.reduce((sum, t) => sum + t.weight, 0);
+  let roll = Math.random() * totalWeight;
+  let selected = templates[0];
+  for (const t of templates) {
+    roll -= t.weight;
+    if (roll <= 0) { selected = t; break; }
+  }
+
+  // Generate time (earlier today or yesterday)
+  const hoursAgo = Math.floor(Math.random() * 12) + 1;
+  const timeStr = `${hoursAgo}h ago`;
+
+  // Likes based on bond
+  const baseLikes = Math.floor(Math.random() * 8) + 3;
+  const bondBonus = Math.floor(bond.status * 1.5) + (bond.level - 1);
+  const likes = baseLikes + bondBonus;
+
+  // Check if already liked
+  const likedKey = `social_liked:${who}:${dayIdx}`;
+  const liked = state.flags[likedKey] === true;
+
+  return {
+    id: `social:${who}:${dayIdx}:${Math.random().toString(36).slice(2, 8)}`,
+    who,
+    name,
+    time: timeStr,
+    text: selected.text,
+    image: selected.image,
+    likes,
+    liked,
+    comments: Math.floor(Math.random() * 4),
+  };
+}
+
+function likeSocialPost(state: StoryState, postId: string): StoryState {
+  // Extract who and day from postId
+  const parts = postId.split(":");
+  if (parts.length < 4) return state;
+  const who = parts[1];
+  const dayIdx = parseInt(parts[2], 10);
+  const likedKey = `social_liked:${who}:${dayIdx}`;
+
+  if (state.flags[likedKey] === true) return state;
+
+  // Grant small bond boost for liking
+  const granted = grant(state, who, 1);
+  return { ...granted, flags: { ...granted.flags, [likedKey]: true } };
+}
+
+function HeartGlyph({ filled }: { filled: boolean }) {
+  return (
+    <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ display: "block" }}>
+      <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={filled ? 0 : 1.8} />
+    </svg>
   );
 }
 
