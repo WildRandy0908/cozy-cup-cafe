@@ -28,7 +28,7 @@ const CLOCK: Record<string, string> = {
 };
 import type { StoryState } from "./types";
 
-type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings" | "social";
+type PhoneApp = "home" | "contacts" | "messages" | "thread" | "rent" | "contact" | "inventory" | "news" | "calendar" | "photos" | "status" | "settings" | "social" | "socialProfile";
 
 const BUBBLE: Record<PhoneLook["bubble"], string> = {
   blue: "#0A84FF",
@@ -82,6 +82,7 @@ export function PhoneShell({
   onStartCall: (who: string, kind: "chat" | "hangout") => void;
 }) {
   const [photo, setPhoto] = useState<string | null>(null);
+  const [socialProfileId, setSocialProfileId] = useState<string | null>(null);
   const look = state.phoneLook ?? DEFAULT_PHONE;
   const c = sceneColors(dark);
   const accent = BUBBLE[look.accent] ?? c.accent;
@@ -242,7 +243,8 @@ export function PhoneShell({
       {app === "inventory" ? <InventoryApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "status" ? <StatusApp state={state} muted={muted} card={card} /> : null}
       {app === "news" ? <NewsApp state={state} muted={muted} card={card} /> : null}
-          {app === "social" ? <SocialFeed state={state} muted={muted} card={card} onChange={onChange} onContact={onContact} /> : null}
+          {app === "social" ? <SocialFeed state={state} muted={muted} card={card} onChange={onChange} onOpenProfile={setSocialProfileId} /> : null}
+          {app === "socialProfile" && socialProfileId ? <SocialProfile state={state} muted={muted} card={card} profileId={socialProfileId} onBack={() => { setSocialProfileId(null); onApp("social"); }} onChange={onChange} /> : null}
       {app === "calendar" ? <CalendarApp dark={dark} state={state} muted={muted} card={card} /> : null}
       {app === "photos" ? <PhotosApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "settings" ? <SettingsApp state={state} look={look} muted={muted} onChange={onChange} /> : null}
@@ -1096,7 +1098,7 @@ function NewsApp({ state, muted, card }: { state: StoryState; muted: string; car
   );
 }
 
-function SocialFeed({ state, muted, card, onChange, onContact }: { state: StoryState; muted: string; card: CSSProperties; onChange: (next: StoryState) => void; onContact: (id: string) => void }) {
+function SocialFeed({ state, muted, card, onChange, onOpenProfile }: { state: StoryState; muted: string; card: CSSProperties; onChange: (next: StoryState) => void; onOpenProfile: (id: string) => void }) {
   const posts = generateSocialPosts(state);
   if (posts.length === 0) return <p style={{ color: muted }}>No posts yet. Meet more people to see their updates.</p>;
   return (
@@ -1106,7 +1108,7 @@ function SocialFeed({ state, muted, card, onChange, onContact }: { state: StoryS
           <div style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
             <button
               type="button"
-              onClick={() => onContact(post.who)}
+              onClick={() => onOpenProfile(post.who)}
               style={{ padding: 0, border: "none", background: "none", cursor: "pointer" }}
             >
               <Face id={post.who} size={44} initial={post.name[0]} />
@@ -1115,7 +1117,7 @@ function SocialFeed({ state, muted, card, onChange, onContact }: { state: StoryS
               <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
                 <button
                   type="button"
-                  onClick={() => onContact(post.who)}
+                  onClick={() => onOpenProfile(post.who)}
                   style={{ background: "none", border: "none", color: "inherit", font: "inherit", fontWeight: 600, cursor: "pointer", padding: 0 }}
                 >
                   {post.name}
@@ -1308,6 +1310,112 @@ function HeartGlyph({ filled }: { filled: boolean }) {
     <svg width="18" height="18" viewBox="0 0 24 24" aria-hidden="true" style={{ display: "block" }}>
       <path d="M12 20s-7-4.4-7-10a4 4 0 0 1 7-2.4A4 4 0 0 1 19 10c0 5.6-7 10-7 10z" fill={filled ? "currentColor" : "none"} stroke="currentColor" strokeWidth={filled ? 0 : 1.8} />
     </svg>
+  );
+}
+
+function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { state: StoryState; muted: string; card: CSSProperties; profileId: string; onBack: () => void; onChange: (next: StoryState) => void }) {
+  const person = PEOPLE[profileId as keyof typeof PEOPLE];
+  const bond = state.bonds[profileId] ?? startBond();
+  const bondLabel = bondLabel(profileId, bond, state.flags);
+  const posts = generateSocialPosts(state).filter((p) => p.who === profileId);
+  const postCount = posts.length;
+  const likesGiven = Object.keys(state.flags).filter((k) => k.startsWith(`social_liked:`) && k.includes(profileId)).length;
+
+  if (!person) return null;
+
+  // Character-specific bio and details
+  const bios: Record<string, { bio: string; location: string; joined: string; website?: string }> = {
+    marlowe: { bio: "Baker @ Cozy Cup Café. Early riser, night owl, cinnamon enthusiast. 🍞☕", location: "Cozy Cup Café", joined: "Sep 2023", website: "cozycupcafe.local/marlowe" },
+    wren: { bio: "Librarian. Letter enthusiast. Atlas section regular. 📚✉️", location: "City Library", joined: "Sep 2023", website: "citylibrary.local/wren" },
+    saoirse: { bio: "Musician. Lantern Room regular. Shore walker. 🎸🌊", location: "Lantern Room / Shore", joined: "Oct 2023", website: "lanternroom.local/saoirse" },
+    vera: { bio: "Gym rat. Form > weight. Harbor Gym mornings. 💪", location: "Harbor Gym", joined: "Sep 2023", website: "harborgym.local/vera" },
+    lucia: { bio: "Chef. Mom. Sauce simmering since noon. 🍝👶", location: "Casa Viola / Home", joined: "Nov 2023", website: "casaviola.local/lucia" },
+  };
+
+  const info = bios[profileId] ?? { bio: "New in town.", location: "Unknown", joined: "Dec 2023" };
+
+  return (
+    <div style={{ display: "flex", flexDirection: "column", gap: 0, marginTop: 0 }}>
+      {/* Header with cover photo */}
+      <div style={{ position: "relative", height: 160 }}>
+        <img
+          src={asset("art/backgrounds/bg_lantern.webp")}
+          alt=""
+          style={{ width: "100%", height: "100%", objectFit: "cover" }}
+        />
+        <div style={{ position: "absolute", bottom: 0, left: 0, right: 0, background: "linear-gradient(180deg, transparent, rgba(0,0,0,0.7))", padding: "120px 16px 16px" }}>
+          <div style={{ display: "flex", alignItems: "flex-end", gap: 16 }}>
+            <Face id={profileId} size={88} initial={person.name[0]} />
+            <div style={{ flex: 1, minWidth: 0 }}>
+              <div style={{ display: "flex", alignItems: "flex-end", gap: 12 }}>
+                <strong style={{ fontSize: 28, color: "#fff" }}>{person.name}</strong>
+                <span style={{ color: "rgba(255,255,255,0.8)", fontSize: 14 }}>{info.location}</span>
+              </div>
+              <div style={{ color: "rgba(255,255,255,0.9)", fontSize: 13, marginTop: 4 }}>
+                {postCount} posts · {likesGiven} likes given · Joined {info.joined}
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      {/* Bio section */}
+      <div style={{ padding: "16px", borderBottom: "1px solid rgba(128,128,128,0.15)" }}>
+        <p style={{ margin: 0, lineHeight: 1.5 }}>{info.bio}</p>
+        {info.website && <span style={{ color: "#E85D8C", fontSize: 13 }}>{info.website}</span>}
+      </div>
+
+      {/* Stats row */}
+      <div style={{ display: "flex", padding: "12px 16px", borderBottom: "1px solid rgba(128,128,128,0.15)" }}>
+        <button type="button" onClick={onBack} style={{ flex: 1, background: "none", border: "none", color: "#E85D8C", font: "inherit", fontSize: 14, cursor: "pointer" }}>
+          Back to Feed
+        </button>
+        <div style={{ flex: 1, textAlign: "center", color: muted, fontSize: 13 }}>
+          <div style={{ fontWeight: 600, color: "inherit" }}>{bondLabel}</div>
+          <div>Relationship</div>
+        </div>
+        <div style={{ flex: 1, textAlign: "right", color: muted, fontSize: 13 }}>
+          <div style={{ fontWeight: 600, color: "inherit" }}>{bond.level}</div>
+          <div>Bond Level</div>
+        </div>
+      </div>
+
+      {/* Posts */}
+      <div style={{ flex: 1, overflowY: "auto" }}>
+        <div style={{ padding: "12px 16px", fontWeight: 600, color: "inherit" }}>Posts</div>
+        {posts.length === 0 ? (
+          <div style={{ padding: "24px", textAlign: "center", color: muted }}>
+            No posts yet.
+          </div>
+        ) : (
+          posts.map((post) => (
+            <div key={post.id} style={{ ...card, margin: "12px 16px", cursor: "default" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: 8, marginBottom: 8 }}>
+                <Face id={profileId} size={32} initial={person.name[0]} />
+                <strong>{person.name}</strong>
+                <span style={{ color: muted, fontSize: 12, marginLeft: "auto" }}>{post.time}</span>
+              </div>
+              <p style={{ margin: "4px 0 8px" }}>{post.text}</p>
+              {post.image ? (
+                <img src={post.image} alt={person.name} style={{ width: "100%", maxHeight: 240, borderRadius: 8, objectFit: "cover" }} />
+              ) : null}
+              <div style={{ display: "flex", gap: 16, marginTop: 8, paddingTop: 8, borderTop: "1px solid rgba(128,128,128,0.15)" }}>
+                <button
+                  type="button"
+                  disabled={post.liked}
+                  onClick={() => onChange(likeSocialPost(state, post.id))}
+                  style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 13, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
+                >
+                  <HeartGlyph filled={post.liked} />
+                  <span>{post.likes}</span>
+                </button>
+                <span style={{ color: muted, fontSize: 12 }}>{post.comments} comments</span>
+              </div>
+            </div>
+          ))
+        )}
+      </div>
+    </div>
   );
 }
 
