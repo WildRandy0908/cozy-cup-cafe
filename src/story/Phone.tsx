@@ -1351,6 +1351,9 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
   const postCount = posts.length;
   const likesGiven = Object.keys(state.flags).filter((k) => k.startsWith(`social_liked:`) && k.includes(profileId)).length;
 
+  // Image zoom state. Hooks stay above the early return.
+  const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string; type: "cover" | "profile" } | null>(null);
+
   if (!person) return null;
 
   // Character-specific bio and details
@@ -1373,19 +1376,15 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
     lucia: asset("art/backgrounds/bg_italian.webp"),
   };
 
-  // Image zoom state
-  const [zoomedImage, setZoomedImage] = useState<{ src: string; alt: string; type: "cover" | "profile" } | null>(null);
-  const [showSaveMenu, setShowSaveMenu] = useState(false);
-
   const coverSrc = coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp");
   const profileArt = profileId === "marlowe" || profileId === "wren" || profileId === "saoirse" || profileId === "vera" || profileId === "lucia" ? closeArt(profileId, "neutral") : null;
   const profileSrc = profileArt ?? coverPhotos[profileId] ?? asset("art/backgrounds/bg_lantern.webp");
 
-  const handleSavePhoto = (src: string, alt: string) => {
-    const id = `saved:${profileId}:${Date.now()}`;
-    const newPhoto = { id, src, alt, favorite: false, month: state.month, day: state.day, slot: state.slot as "morning" };
-    onChange({ ...state, photos: [...state.photos, newPhoto] });
-    setShowSaveMenu(false);
+  const savedId = zoomedImage ? `social:${profileId}:${zoomedImage.type}` : "";
+  const alreadySaved = state.photos.some((photo) => photo.id === savedId);
+  const handleSavePhoto = () => {
+    if (!zoomedImage || alreadySaved) return;
+    onChange({ ...state, photos: [...state.photos, { id: savedId, src: zoomedImage.src, alt: zoomedImage.alt, month: state.month, day: state.day, slot: state.slot }] });
   };
 
   return (
@@ -1424,6 +1423,30 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
           </div>
         </div>
       </div>
+      {zoomedImage ? (
+        <div role="dialog" aria-label={zoomedImage.alt} style={{ position: "fixed", inset: 0, zIndex: 50, background: "#000", color: "#fff", display: "flex", flexDirection: "column" }}>
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", padding: "12px 12px 8px" }}>
+            <button type="button" aria-label="Close photo" onClick={() => setZoomedImage(null)} style={{ width: 44, height: 44, borderRadius: 22, border: "none", background: "rgba(60,60,64,0.9)", color: "#fff", fontSize: 28, lineHeight: 1, cursor: "pointer", padding: 0 }}>
+              ‹
+            </button>
+            <span style={{ fontWeight: 600 }}>{zoomedImage.alt}</span>
+            <span style={{ width: 44 }} />
+          </div>
+          <div style={{ flex: "1 1 auto", minHeight: 0, position: "relative" }}>
+            <img src={zoomedImage.src} alt={zoomedImage.alt} style={{ position: "absolute", inset: 0, width: "100%", height: "100%", objectFit: "contain" }} />
+          </div>
+          <div style={{ display: "flex", justifyContent: "center", padding: "12px 16px 20px" }}>
+            <button
+              type="button"
+              disabled={alreadySaved}
+              onClick={handleSavePhoto}
+              style={{ borderRadius: 22, border: "none", padding: "12px 24px", background: alreadySaved ? "rgba(60,60,64,0.9)" : "#0A84FF", color: "#fff", font: "inherit", fontWeight: 600, cursor: alreadySaved ? "default" : "pointer" }}
+            >
+              {alreadySaved ? "Saved to Photos" : "Save to Photos"}
+            </button>
+          </div>
+        </div>
+      ) : null}
 
       {/* Bio section */}
       <div style={{ padding: "16px", borderBottom: "1px solid rgba(128,128,128,0.15)" }}>
