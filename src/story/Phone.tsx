@@ -243,7 +243,7 @@ export function PhoneShell({
       {app === "inventory" ? <InventoryApp state={state} muted={muted} onChange={onChange} /> : null}
       {app === "status" ? <StatusApp state={state} muted={muted} card={card} /> : null}
       {app === "news" ? <NewsApp state={state} muted={muted} card={card} /> : null}
-          {app === "social" ? <SocialFeed state={state} muted={muted} card={card} onChange={onChange} onOpenProfile={setSocialProfileId} /> : null}
+          {app === "social" ? <SocialFeed state={state} muted={muted} card={card} onChange={onChange} onOpenProfile={(id) => { setSocialProfileId(id); onApp("socialProfile"); }} /> : null}
           {app === "socialProfile" && socialProfileId ? <SocialProfile state={state} muted={muted} card={card} profileId={socialProfileId} onBack={() => { setSocialProfileId(null); onApp("social"); }} onChange={onChange} /> : null}
       {app === "calendar" ? <CalendarApp dark={dark} state={state} muted={muted} card={card} /> : null}
       {app === "photos" ? <PhotosApp state={state} muted={muted} onChange={onChange} /> : null}
@@ -1132,12 +1132,9 @@ function SocialFeed({ state, muted, card, onChange, onOpenProfile }: { state: St
                 <button
                   type="button"
                   disabled={post.liked}
-                  onClick={() => onChange(likeSocialPost(state, post.id))}
+                  onClick={() => onChange((currentState) => likeSocialPost(currentState, post.id))}
                   style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 14, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
-                  <HeartGlyph filled={post.liked} />
-                  <span>{post.likes}</span>
-                </button>
                 <span style={{ color: muted, fontSize: 13 }}>{post.comments} comments</span>
               </div>
             </div>
@@ -1403,7 +1400,7 @@ function SocialProfile({ state, muted, card, profileId, onBack, onChange }: { st
                 <button
                   type="button"
                   disabled={post.liked}
-                  onClick={() => onChange(likeSocialPost(state, post.id))}
+                  onClick={() => onChange((currentState) => likeSocialPost(currentState, post.id))}
                   style={{ background: "none", border: "none", color: post.liked ? "#E85D8C" : muted, font: "inherit", fontSize: 13, cursor: post.liked ? "default" : "pointer", display: "flex", alignItems: "center", gap: 4 }}
                 >
                   <HeartGlyph filled={post.liked} />
